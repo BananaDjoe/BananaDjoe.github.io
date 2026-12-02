@@ -138,10 +138,37 @@ h2::after { transform-origin: left center; animation: underline-in .75s ease-out
   .game-card:hover .mawm-logo { transform: scale(1.025); }
   .about-panel:hover .about-photo { transform: rotate(-2deg) scale(1.035); }
 }
-.scroll-reveal { opacity: 0; transform: translateY(18px); transition: opacity .65s ease, transform .65s cubic-bezier(.2,.7,.2,1); }
-.scroll-reveal.is-visible { opacity: 1; transform: translateY(0); }
+.scroll-reveal { opacity: 0; transform: translateY(32px) scale(.985); transition: opacity .75s ease, transform .75s cubic-bezier(.2,.7,.2,1); }
+.scroll-reveal.is-visible { opacity: 1; transform: translateY(0) scale(1); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   .scroll-reveal { opacity: 1; transform: none; }
+}
+
+/* Elemen di dalam panel ikut masuk bertahap saat panel terlihat. */
+.about-panel.scroll-reveal .about-photo,
+.game-card.scroll-reveal .game-preview,
+.game-card.scroll-reveal .game-info {
+  opacity: 0;
+  transition: opacity .65s ease, transform .65s cubic-bezier(.2,.7,.2,1);
+}
+.about-panel.scroll-reveal .about-photo { transform: translateX(-18px) scale(.94); }
+.game-card.scroll-reveal .game-preview { transform: translateX(-20px); }
+.game-card.scroll-reveal .game-info { transform: translateX(20px); transition-delay: .12s; }
+.about-panel.scroll-reveal.is-visible .about-photo,
+.game-card.scroll-reveal.is-visible .game-preview,
+.game-card.scroll-reveal.is-visible .game-info { opacity: 1; transform: translate(0) scale(1); }
+
+@media (max-width: 680px) {
+  .game-card.scroll-reveal .game-preview { transform: translateY(-14px); }
+  .game-card.scroll-reveal .game-info { transform: translateY(14px); }
+  .game-card.scroll-reveal.is-visible .game-preview,
+  .game-card.scroll-reveal.is-visible .game-info { transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .about-panel.scroll-reveal .about-photo,
+  .game-card.scroll-reveal .game-preview,
+  .game-card.scroll-reveal .game-info { opacity: 1; transform: none; transition-duration: .01ms; }
 }
