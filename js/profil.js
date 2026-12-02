@@ -3,7 +3,7 @@
   if (reducedMotion || !("IntersectionObserver" in window)) return;
 
   const elements = document.querySelectorAll(
-    ".about .section-heading, .about-panel, .games .section-heading, .game-card, .coming-soon"
+    ".about, .games"
   );
   if (!elements.length) return;
 
@@ -11,10 +11,14 @@
     entries.forEach((entry) => {
       entry.target.classList.toggle("is-visible", entry.isIntersecting);
     });
-  }, { threshold: 0.08, rootMargin: "0px 0px -25% 0px" });
+  }, { threshold: 0.08 });
 
   elements.forEach((element) => {
     element.classList.add("scroll-reveal");
+    const bounds = element.getBoundingClientRect();
+    if (bounds.top < window.innerHeight && bounds.bottom > 0) {
+      element.classList.add("is-visible");
+    }
     observer.observe(element);
   });
 })();
