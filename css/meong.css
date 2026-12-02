@@ -60,7 +60,7 @@ canvas{
 
 /* Kontrol sentuh hanya terlihat pada HP landscape. */
 .kontrol-sentuh{display:none!important}
-@media (orientation:landscape) and (max-width:900px) and (hover:none) and (pointer:coarse){
+@media (orientation:landscape) and (pointer:coarse){
   .kontrol-sentuh{display:contents!important}
   .tombol-arah{
     position:fixed;z-index:2;top:50%;transform:translateY(-50%);
