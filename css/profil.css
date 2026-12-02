@@ -138,7 +138,7 @@ h2::after { transform-origin: left center; animation: underline-in .75s ease-out
   .game-card:hover .mawm-logo { transform: scale(1.025); }
   .about-panel:hover .about-photo { transform: rotate(-2deg) scale(1.035); }
 }
-.scroll-reveal { opacity: 0; transform: translateY(32px) scale(.985); transition: opacity .75s ease, transform .75s cubic-bezier(.2,.7,.2,1); }
+.scroll-reveal { opacity: 0; transform: translateY(60px) scale(.97); transition: opacity .9s ease, transform .9s cubic-bezier(.2,.7,.2,1); }
 .scroll-reveal.is-visible { opacity: 1; transform: translateY(0) scale(1); }
 
 @media (prefers-reduced-motion: reduce) {
