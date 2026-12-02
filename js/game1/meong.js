@@ -338,14 +338,15 @@
     const x = ((clientX - rect.left) / rect.width) * W;
     player.x = x - player.w / 2;
   }
+  const modePanahLandscape = () => window.matchMedia("(orientation: landscape) and (pointer: coarse)").matches;
   canvas.addEventListener("touchstart", (e) => {
     if (state === "paused") handlePauseClick(e.touches[0].clientX, e.touches[0].clientY);
     else if (state === "menu" || state === "gameover") klikDiTombol(e.touches[0]);
-    movePlayerTo(e.touches[0].clientX);
+    if (!modePanahLandscape()) movePlayerTo(e.touches[0].clientX);
     e.preventDefault();
   }, { passive: false });
   canvas.addEventListener("touchmove", (e) => {
-    movePlayerTo(e.touches[0].clientX);
+    if (!modePanahLandscape()) movePlayerTo(e.touches[0].clientX);
     e.preventDefault();
   }, { passive: false });
   window.addEventListener("mousemove", (e) => {

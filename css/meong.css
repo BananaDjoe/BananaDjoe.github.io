@@ -70,7 +70,7 @@ canvas{
     box-shadow:0 3px 12px rgba(0,0,0,.35);touch-action:none;
     -webkit-tap-highlight-color:transparent;user-select:none;
   }
-  .tombol-arah[data-arah="left"]{left:max(12px,env(safe-area-inset-left))}
-  .tombol-arah[data-arah="right"]{right:max(12px,env(safe-area-inset-right))}
+  .tombol-arah[data-arah="left"]{left:max(clamp(40px,9vw,140px),env(safe-area-inset-left))}
+  .tombol-arah[data-arah="right"]{right:max(clamp(40px,9vw,140px),env(safe-area-inset-right))}
   .tombol-arah:active{background:rgba(96,165,250,.82);transform:translateY(-50%) scale(.96)}
 }
