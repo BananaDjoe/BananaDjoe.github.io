@@ -1,4 +1,4 @@
-﻿@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap");
 
 :root {
   color-scheme: dark;
@@ -91,4 +91,57 @@ h3 { margin-bottom: 10px; font-size: 2rem; letter-spacing: -.04em; }
   .site-footer { min-height: 90px; align-items: flex-start; flex-direction: column; justify-content: center; gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+/* Gerakan ringan menjaga halaman terasa hidup tanpa mengganti palet warnanya. */
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes logo-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+@keyframes orbit-drift {
+  from { transform: rotate(-24deg) scaleY(.55); }
+  to { transform: rotate(336deg) scaleY(.55); }
+}
+@keyframes orbit-drift-reverse {
+  from { transform: rotate(35deg) scaleY(.48); }
+  to { transform: rotate(-325deg) scaleY(.48); }
+}
+@keyframes star-twinkle {
+  0%, 100% { opacity: .72; transform: scale(.88) rotate(0); }
+  50% { opacity: 1; transform: scale(1.12) rotate(12deg); }
+}
+@keyframes dot-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.28); }
+}
+.hero-copy > .eyebrow { animation: rise-in .65s both; }
+.hero-copy > h1 { animation: rise-in .7s .08s both; }
+.hero-copy > .intro { animation: rise-in .7s .16s both; }
+.hero-copy > .personal-note { animation: rise-in .7s .22s both; }
+.hero-copy > .button { animation: rise-in .7s .3s both; }
+.hero-art { animation: rise-in .8s .12s both; }
+.status-dot { animation: dot-pulse 2.2s ease-in-out infinite; }
+.orbit { animation: orbit-drift 26s linear infinite; }
+.orbit-two { animation: orbit-drift-reverse 34s linear infinite; }
+.bananaadjoe-logo { animation: logo-float 5s ease-in-out infinite; }
+.pixel-star { animation: star-twinkle 3.2s ease-in-out infinite; }
+.star-two { animation-delay: 1.1s; }
+h2::after { transform-origin: left center; animation: underline-in .75s ease-out both; }
+@keyframes underline-in {
+  from { transform: scaleX(.35); }
+  to { transform: scaleX(1); }
+}
+.mawm-logo, .about-photo { transition: transform .35s ease; }
+@media (hover: hover) and (pointer: fine) {
+  .game-card:hover .mawm-logo { transform: scale(1.025); }
+  .about-panel:hover .about-photo { transform: rotate(-2deg) scale(1.035); }
+}
+.scroll-reveal { opacity: 0; transform: translateY(18px); transition: opacity .65s ease, transform .65s cubic-bezier(.2,.7,.2,1); }
+.scroll-reveal.is-visible { opacity: 1; transform: translateY(0); }
 
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .scroll-reveal { opacity: 1; transform: none; }
+}
