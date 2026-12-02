@@ -349,8 +349,11 @@
     if (!modePanahLandscape()) movePlayerTo(e.touches[0].clientX);
     e.preventDefault();
   }, { passive: false });
-  window.addEventListener("mousemove", (e) => {
-    if (active && state === "playing") movePlayerTo(e.clientX);
+  // Gerak dengan kursor hanya untuk mouse sungguhan; sentuhan tidak boleh menjadi mousemove sintetis.
+  window.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "mouse" && active && state === "playing" && !modePanahLandscape()) {
+      movePlayerTo(e.clientX);
+    }
   });
 
   function startIfNeeded() {
