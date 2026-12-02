@@ -4,7 +4,7 @@
 
   const isTouchLayout = window.matchMedia("(hover: none) and (pointer: coarse)").matches;
   const selector = isTouchLayout
-    ? ".about .section-heading, .about-panel, .games .section-heading, .game-preview, .game-info h3, .game-info > p, .game-info .button, .coming-soon"
+    ? ".about .section-heading, .about-panel, .games .section-heading, .game-card, .game-info h3, .game-info > p, .game-info .button, .coming-soon"
     : ".about, .games";
   const elements = document.querySelectorAll(selector);
   if (!elements.length) return;
@@ -24,4 +24,5 @@
     observer.observe(element);
   });
 })();
+
 
