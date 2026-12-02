@@ -2,9 +2,11 @@
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (reducedMotion || !("IntersectionObserver" in window)) return;
 
-  const elements = document.querySelectorAll(
-    ".about, .games"
-  );
+  const isTouchLayout = window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+  const selector = isTouchLayout
+    ? ".about .section-heading, .about-panel, .games .section-heading, .game-preview, .game-info h3, .game-info > p, .game-info .button, .coming-soon"
+    : ".about, .games";
+  const elements = document.querySelectorAll(selector);
   if (!elements.length) return;
 
   const observer = new IntersectionObserver((entries) => {
@@ -22,3 +24,4 @@
     observer.observe(element);
   });
 })();
+
