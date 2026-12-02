@@ -1,0 +1,547 @@
+// ===== Meong - bagian LOGIKA (aturan main, input, suara) =====
+// Gambar/tampilan ada di meong-gambar.js, warna dan ukuran di meong.css.
+// Kontrol: panah kiri/kanan atau A/D. Di HP: sentuh & geser.
+// Spasi / Enter / klik untuk mulai & main lagi. Esc untuk pause.
+//
+// Game dibungkus dalam fungsi supaya variabelnya tidak bentrok dengan game lain.
+// Menu memakai Meong.open() dan Meong.close().
+
+(function () {
+  const canvas = document.getElementById("game");
+  const ctx = canvas.getContext("2d");
+
+  const W = 480;   // ukuran "dunia" game (koordinat), bukan jumlah piksel di layar
+  const H = 640;
+
+  // Perbesaran kucing saat bermain. Makanan, bom, ledakan, dan area tabrakan ikut dibesarkan sama persis
+  // (1 = ukuran asli, 1.25 = 25% lebih besar). Cukup ubah angka ini kalau mau lebih besar / kecil.
+  const SKALA_KUCING = 1.25;
+
+  // ---------- State ----------
+  let player, items, score, lives, spawnTimer, speedBonus, state, highScore;
+  const keys = {};
+
+  let active = false;   // true kalau game ini sedang ditampilkan
+  let looping = false;  // true kalau loop animasi sedang jalan
+
+  // ---------- Suara ----------
+  const SFX_DIR = "../js/suara/";
+  const sfx = {
+    makan:    new Audio(SFX_DIR + "makan.wav"),
+    ledakan:  new Audio(SFX_DIR + "ledakan.ogg"),
+    gameover: new Audio(SFX_DIR + "gameover.wav"),
+  };
+  sfx.makan.volume = 0.8; // 0 sampai 1
+  const sfxDurasi = { makan: 0.4 }; // detik: suara "makan" hanya diputar sepanjang ini
+
+  // tampilkan pesan di Console kalau suara gagal dimuat atau diputar
+  for (const [nama, a] of Object.entries(sfx)) {
+    a.addEventListener("error", () =>
+      console.error(`Suara "${nama}" gagal dimuat:`, a.src));
+  }
+
+  // Suara game over 8-bit, dibuat dengan kode (tanpa file): tiga nada turun lalu meluncur ke nada rendah.
+  // Kalau audio browser tidak tersedia, dipakai file gameover.wav seperti sebelumnya.
+  const GAMEOVER_VOLUME = 0.3;         // 0..1
+  function suaraGameOver() {
+    if (typeof siapkanMusik === "function") siapkanMusik();     // pastikan audio sudah dibuat dan tidak tertidur
+    if (!audioCtx) return false;
+    try {
+      const t0 = audioCtx.currentTime + 0.02;
+      const bunyi = (tipe, f1, f2, mulai, dur, vol) => {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = tipe;
+        o.frequency.setValueAtTime(f1, t0 + mulai);
+        if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(f2, t0 + mulai + dur);
+        g.gain.setValueAtTime(0.0001, t0 + mulai);
+        g.gain.exponentialRampToValueAtTime(vol, t0 + mulai + 0.01);
+        g.gain.setValueAtTime(vol, t0 + mulai + dur * 0.7);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + mulai + dur);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(t0 + mulai); o.stop(t0 + mulai + dur + 0.02);
+      };
+      [[523.25, 0], [392.0, 0.17], [329.63, 0.34]].forEach(([f, m]) => {   // C5, G4, E4
+        bunyi("square", f, f, m, 0.16, GAMEOVER_VOLUME);
+        bunyi("triangle", f / 2, f / 2, m, 0.16, GAMEOVER_VOLUME * 0.8);
+      });
+      bunyi("square", 261.63, 98, 0.52, 0.75, GAMEOVER_VOLUME);               // meluncur turun dari C4
+      bunyi("triangle", 130.81, 49, 0.52, 0.75, GAMEOVER_VOLUME * 0.8);
+      bunyi("square", 196, 196, 1.3, 0.02, 0.0001);                           // penutup senyap
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function playSfx(name) {
+    if (name === "gameover" && suaraGameOver()) return;
+    const a = sfx[name];
+    if (!a) return;
+    a.currentTime = 0;
+    a.play().catch((err) => console.error(`Suara "${name}" gagal diputar:`, err));
+    if (sfxDurasi[name]) {                       // potong di detik yang ditentukan
+      clearTimeout(a._stop);
+      a._stop = setTimeout(() => a.pause(), sfxDurasi[name] * 1000);
+    }
+  }
+
+  // ---------- Musik latar (chiptune 8-bit, dibuat dengan kode, tanpa file) ----------
+  // - mulai setelah pemain pertama kali klik / menekan tombol (aturan browser)
+  // - saat pause musik meredam, saat ledakan musik dikecilkan, saat game over musik berhenti
+  // - tekan M untuk mematikan / menghidupkan musik (pilihan diingat di browser)
+  const MUSIK_VOLUME = 0.7;            // volume musik 0..1 (kecilkan kalau menutupi efek bunyi)
+  const MUSIK_BPM = 128;               // tempo (naikkan = makin ngebut)
+  const LANGKAH = 60 / MUSIK_BPM / 4;  // lama satu langkah (nada 1/16), dalam detik
+
+  const NAMA_NADA = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  const midi = (n) => (parseInt(n[1], 10) + 1) * 12 + NAMA_NADA[n[0]];   // "C5" -> 72
+  const nadaKeFreq = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+  // melodi: tiap tanda = 1/8 nada, "-" = tahan nada sebelumnya. Satu baris = satu birama (8 tanda)
+  const MELODI = [
+    "E5 G5 C6 - G5 E5 G5 -",   // C
+    "A5 - E5 A5 C6 - A5 E5",   // Am
+    "F5 A5 C6 - A5 F5 A5 -",   // F
+    "D5 G5 B5 - G5 B5 D6 -",   // G
+    "C6 - G5 E5 G5 - C6 -",    // C
+    "A5 - C6 A5 E5 - A5 C6",   // Am
+    "F5 - A5 C6 A5 - F5 A5",   // F
+    "G5 - B5 D6 - B5 G5 D5",   // G
+  ];
+  // akor tiap birama: nada bass dan nada untuk arpeggio
+  const AKOR_C = { bas: 48, nada: [60, 64, 67] }, AKOR_AM = { bas: 45, nada: [57, 60, 64] };
+  const AKOR_F = { bas: 41, nada: [53, 57, 60] }, AKOR_G = { bas: 43, nada: [55, 59, 62] };
+  const PROGRESI = [AKOR_C, AKOR_AM, AKOR_F, AKOR_G, AKOR_C, AKOR_AM, AKOR_F, AKOR_G];
+  const JUMLAH_LANGKAH = 16 * MELODI.length;
+
+  // ubah tulisan melodi jadi daftar nada per langkah (sekali saja)
+  const lagu = { lead: new Array(JUMLAH_LANGKAH).fill(null), bas: new Array(JUMLAH_LANGKAH).fill(null) };
+  MELODI.forEach((bar, b) => {
+    let terakhir = null;
+    bar.split(" ").forEach((tanda, i) => {
+      if (tanda === "-") { if (terakhir) terakhir.panjang += 2; return; }
+      terakhir = { nada: midi(tanda), panjang: 2 };
+      lagu.lead[b * 16 + i * 2] = terakhir;
+    });
+    // pola bass: akar, akar, oktaf, akar, akar, oktaf, kelima, akar
+    [0, 0, 12, 0, 0, 12, 7, 0].forEach((geser, i) => { lagu.bas[b * 16 + i * 2] = PROGRESI[b].bas + geser; });
+  });
+
+  let audioCtx = null, musikGain = null, musikFilter = null, ruisBuf = null;
+  let musikMati = false;
+  try { musikMati = localStorage.getItem("meongMusikMati") === "1"; } catch (e) { /* abaikan */ }
+
+  // dibuat saat pertama dibutuhkan (setelah pemain klik / menekan tombol)
+  function siapkanMusik() {
+    try {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        musikFilter = audioCtx.createBiquadFilter();
+        musikFilter.type = "lowpass";
+        musikFilter.frequency.value = 20000;
+        musikGain = audioCtx.createGain();
+        musikGain.gain.value = 0;
+        musikGain.connect(musikFilter);
+        musikFilter.connect(audioCtx.destination);
+        const len = audioCtx.sampleRate;               // 1 detik derau untuk drum
+        ruisBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+        const d = ruisBuf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+    } catch (e) { audioCtx = null; /* tidak ada dukungan audio */ }
+  }
+
+  // satu nada: muncul cepat lalu meluruh, bunyinya khas chiptune
+  function nada(freq, t, dur, tipe, vol) {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = tipe;
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(vol * 0.6, t + dur * 0.7);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g);
+    g.connect(musikGain);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+  }
+  function tendang(t) {                                // drum bass
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = "sine";
+    o.frequency.setValueAtTime(160, t);
+    o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+    g.gain.setValueAtTime(0.55, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    o.connect(g);
+    g.connect(musikGain);
+    o.start(t);
+    o.stop(t + 0.18);
+  }
+  function ruis(t, dur, vol, hp) {                     // snare dan hi-hat
+    const s = audioCtx.createBufferSource(), f = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+    s.buffer = ruisBuf;
+    f.type = "highpass";
+    f.frequency.value = hp;
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f);
+    f.connect(g);
+    g.connect(musikGain);
+    s.start(t, Math.random() * 0.5);
+    s.stop(t + dur + 0.02);
+  }
+
+  function mainkanLangkah(i, t) {
+    const s = i % 16, bar = Math.floor(i / 16);
+    const lead = lagu.lead[i];
+    if (lead) nada(nadaKeFreq(lead.nada), t, lead.panjang * LANGKAH * 0.95, "square", 0.085);
+    const bas = lagu.bas[i];
+    if (bas != null) nada(nadaKeFreq(bas), t, LANGKAH * 1.9, "triangle", 0.34);
+    const akor = PROGRESI[bar].nada;                   // arpeggio halus di belakang melodi
+    nada(nadaKeFreq(akor[[0, 1, 2, 1][s % 4]]), t, LANGKAH * 0.85, "square", 0.028);
+    if (s === 0 || s === 8) tendang(t);
+    if (s === 4 || s === 12) ruis(t, 0.13, 0.2, 1500);
+    if (s % 2 === 0) ruis(t, 0.035, s % 4 === 0 ? 0.07 : 0.045, 7000);
+  }
+
+  // penjadwal: menyiapkan nada sedikit di depan supaya ritmenya rapi
+  let langkahMusik = 0, waktuMusik = 0, pewaktuMusik = null;
+  function jadwalkanMusik() {
+    while (waktuMusik < audioCtx.currentTime + 0.25) {
+      mainkanLangkah(langkahMusik, waktuMusik);
+      waktuMusik += LANGKAH;
+      langkahMusik = (langkahMusik + 1) % JUMLAH_LANGKAH;
+    }
+  }
+  function mulaiMusik() {
+    if (pewaktuMusik) return;
+    langkahMusik = 0;
+    waktuMusik = audioCtx.currentTime + 0.05;
+    pewaktuMusik = setInterval(jadwalkanMusik, 50);
+  }
+  function hentikanMusik() {
+    clearInterval(pewaktuMusik);
+    pewaktuMusik = null;
+    if (musikGain) musikGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
+  }
+
+  // dipanggil tiap frame dari loop(): musik mengikuti state game
+  function perbaruiMusik() {
+    if (!audioCtx || audioCtx.state !== "running") return;
+    if (state === "gameover") { hentikanMusik(); return; }     // suara game over diputar oleh playSfx
+    mulaiMusik();
+    const now = audioCtx.currentTime;
+    const jeda = state === "paused", meledak = state === "exploding";
+    const vol = musikMati ? 0 : MUSIK_VOLUME * (jeda ? 0.45 : meledak ? 0.3 : 1);
+    musikGain.gain.setTargetAtTime(vol, now, 0.1);
+    musikFilter.frequency.setTargetAtTime(jeda ? 700 : 20000, now, 0.08);   // saat pause suaranya "teredam"
+  }
+
+  // nyalakan / matikan musik (dipakai ikon suara di menu dan tombol M); pilihan diingat di browser
+  function toggleMusik() {
+    musikMati = !musikMati;
+    try { localStorage.setItem("meongMusikMati", musikMati ? "1" : "0"); } catch (err) { /* abaikan */ }
+    siapkanMusik();
+  }
+
+  // Browser memblokir suara sampai pemain berinteraksi (klik, sentuh, atau tekan tombol).
+  // Jadi musik dicoba dari awal, dan dicoba lagi di setiap interaksi sampai browser mengizinkan.
+  // (mouse "pointerdown" belum dihitung sebagai interaksi oleh Chrome, makanya dicoba di beberapa event)
+  for (const ev of ["pointerdown", "mousedown", "pointerup", "mouseup", "click", "touchend"]) {
+    window.addEventListener(ev, () => { if (active) siapkanMusik(); }, true);
+  }
+  window.addEventListener("keydown", (e) => {
+    if (!active) return;
+    siapkanMusik();
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "m" || e.key === "M") toggleMusik();
+  }, true);
+  document.addEventListener("visibilitychange", () => {   // tab disembunyikan -> musik ikut berhenti
+    if (!audioCtx) return;
+    if (document.hidden) audioCtx.suspend().catch(() => {});
+    else audioCtx.resume().catch(() => {});
+  });
+
+  highScore = Number(localStorage.getItem("highScoreBintang")) || 0;
+
+  let chewTimer = 0;
+
+  let explosion = null; // data ledakan: { t, x, y }
+
+  function resetGame() {
+    const pw = 80 * SKALA_KUCING, ph = 35 * SKALA_KUCING;      // area tabrakan kucing; bagian bawahnya tetap di tempat semula
+    player = { x: W / 2 - pw / 2, y: H - 60 - ph, w: pw, h: ph, speed: 6 };
+    items = [];
+    score = 0;
+    lives = 5;
+    spawnTimer = 0;
+    speedBonus = 0;
+    chewTimer = 0;
+    explosion = null;
+  }
+
+  state = "menu"; // menu | playing | paused | exploding | gameover
+  resetGame();
+
+  // ---------- Input ----------
+  window.addEventListener("keydown", (e) => {
+    if (!active) return;
+    keys[e.key.toLowerCase()] = true;
+    if ((e.key === " " || e.key === "Enter") && !G.opsiBuka) startIfNeeded();
+    if (e.key === "Escape") { if (G.opsiBuka) G.tutupOpsi(); else togglePause(); }
+  });
+  window.addEventListener("keyup", (e) => (keys[e.key.toLowerCase()] = false));
+
+  // Tombol panah untuk ponsel dalam orientasi landscape.
+  document.querySelectorAll(".tombol-arah").forEach((tombol) => {
+    const arah = tombol.dataset.arah === "left" ? "arrowleft" : "arrowright";
+    const lepas = (e) => {
+      if (e) e.preventDefault();
+      keys[arah] = false;
+      if (tombol.hasPointerCapture?.(e?.pointerId)) tombol.releasePointerCapture(e.pointerId);
+    };
+    tombol.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      siapkanMusik();
+      keys[arah] = true;
+      tombol.setPointerCapture(e.pointerId);
+    });
+    tombol.addEventListener("pointerup", lepas);
+    tombol.addEventListener("pointercancel", lepas);
+    tombol.addEventListener("lostpointercapture", () => { keys[arah] = false; });
+    tombol.addEventListener("contextmenu", (e) => e.preventDefault());
+  });
+  window.addEventListener("blur", () => {
+    keys.arrowleft = false;
+    keys.arrowright = false;
+  });
+
+  // Di menu dan game over, game hanya jalan kalau yang diklik / disentuh adalah tombolnya
+  // (posisi tombol dihitung di meong-gambar.js). Spasi / Enter di keyboard tetap bisa dipakai.
+  function klikDiTombol(pos) {
+    const tombol = G.tombolDi(pos);                    // "ulang" (Start / Play Again), "keluar" (Exit), "suara" (ikon musik), atau null
+    if (tombol === "suara") toggleMusik();
+    else if (tombol === "opsi") G.bukaOpsi();         // tombol "Option" di menu
+    else if (tombol === "tutup") G.tutupOpsi();       // tombol "Back" di layar Option
+    else if (tombol === "musik") toggleMusik();       // saklar Music di layar Option (sama dengan ikon suara)
+    else if (tombol === "mode") G.ubahMode();         // saklar Dark Mode di layar Option
+    else if (tombol === "keluar") goToMenu();
+    else if (tombol) startIfNeeded();
+  }
+
+  canvas.addEventListener("click", (e) => {
+    if (state === "paused") handlePauseClick(e.clientX, e.clientY);
+    else if (state === "menu" || state === "gameover") klikDiTombol(e);
+  });
+
+  function movePlayerTo(clientX) {
+    const rect = canvas.getBoundingClientRect();
+    const x = ((clientX - rect.left) / rect.width) * W;
+    player.x = x - player.w / 2;
+  }
+  canvas.addEventListener("touchstart", (e) => {
+    if (state === "paused") handlePauseClick(e.touches[0].clientX, e.touches[0].clientY);
+    else if (state === "menu" || state === "gameover") klikDiTombol(e.touches[0]);
+    movePlayerTo(e.touches[0].clientX);
+    e.preventDefault();
+  }, { passive: false });
+  canvas.addEventListener("touchmove", (e) => {
+    movePlayerTo(e.touches[0].clientX);
+    e.preventDefault();
+  }, { passive: false });
+  window.addEventListener("mousemove", (e) => {
+    if (active && state === "playing") movePlayerTo(e.clientX);
+  });
+
+  function startIfNeeded() {
+    if (state === "menu" || state === "gameover") {
+      resetGame();
+      state = "playing";
+    } else if (state === "paused") {
+      state = "playing";
+    }
+  }
+
+  function togglePause() {
+    if (state === "playing") state = "paused";
+    else if (state === "paused") state = "playing";
+  }
+
+  function saveHighScore() {
+    if (score > highScore) {
+      highScore = score;
+      localStorage.setItem("highScoreBintang", highScore);
+    }
+  }
+
+  // Tombol "Exit" (di layar pause dan game over): kembali ke layar judul Meong
+  function goToMenu() {
+    saveHighScore();
+    resetGame();
+    state = "menu";
+  }
+
+  // tombol di layar pause
+  const pauseButtons = {
+    resume: { x: W / 2 - 110, y: H / 2 - 10, w: 220, h: 44, label: "Resume Game" },
+    menu:   { x: W / 2 - 110, y: H / 2 + 50, w: 220, h: 44, label: "Quit" },
+  };
+
+  function handlePauseClick(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const x = ((clientX - rect.left) / rect.width) * W;
+    const y = ((clientY - rect.top) / rect.height) * H;
+    const inside = (b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
+
+    if (inside(pauseButtons.resume)) state = "playing";
+    else if (inside(pauseButtons.menu)) goToMenu();
+  }
+
+  // ---------- Logic ----------
+  function spawnItem(type) {
+    const isBomb = type === "bomb";
+    items.push({
+      x: 20 + Math.random() * (W - 40),
+      y: -20,
+      r: (isBomb ? 16 : 20) * SKALA_KUCING,
+      vy: 2.5 + Math.random() * 2 + speedBonus,
+      type: isBomb ? "bomb" : "star",
+      fruit: isBomb ? -1 : nextFood(),
+      angle: 0,
+    });
+  }
+
+  function update() {
+    if (state === "exploding") {
+      explosion.t++;
+      if (explosion.t > EXPLOSION_FRAMES) endGame();
+      return;
+    }
+    if (state !== "playing") return;
+    if (chewTimer > 0) chewTimer--;
+
+    // gerak pemain
+    if (keys["arrowleft"] || keys["a"]) player.x -= player.speed;
+    if (keys["arrowright"] || keys["d"]) player.x += player.speed;
+    player.x = Math.max(0, Math.min(W - player.w, player.x));
+
+    // munculkan item (makin lama makin cepat)
+    spawnTimer--;
+    if (spawnTimer <= 0) {
+      const starChance = Math.min(1, 0.72 + score * 0.006);
+      const bombChance = Math.min(0.6, 0.28 + score * 0.006);
+      if (Math.random() < starChance) spawnItem("star");
+      if (Math.random() < bombChance) spawnItem("bomb");
+      spawnTimer = Math.max(18, 50 - score * 0.6);
+    }
+    speedBonus = Math.min(4, score * 0.04);
+
+    // update item
+    for (let i = items.length - 1; i >= 0; i--) {
+      const it = items[i];
+      it.y += it.vy;
+      it.angle += 0.08;
+
+      // kena meong?
+      const hit =
+        it.y + it.r > player.y &&
+        it.y - it.r < player.y + player.h &&
+        it.x > player.x &&
+        it.x < player.x + player.w;
+
+      if (hit) {
+        chewTimer = 12; // ~0,2 detik
+        if (it.type === "star") {
+          score++;
+          playSfx("makan");
+        } else {
+          if (lives <= 1) {
+            lives = 0;
+            startExplosion();
+          } else {
+            lives--;
+          }
+        }
+        items.splice(i, 1);
+        continue;
+      }
+
+      // item yang sudah lewat bawah layar dibuang (supaya daftar tidak menumpuk)
+      if (it.y - it.r > H) items.splice(i, 1);
+    }
+  }
+
+  function endGame() {
+    state = "gameover";
+    playSfx("gameover");
+    saveHighScore();
+  }
+
+  // ---------- Makanan (urutan acak) ----------
+  // Kocok 12 buah, keluarkan satu per satu; habis -> kocok lagi
+  let foodBag = [];
+  function nextFood() {
+    if (foodBag.length === 0) {
+      foodBag = Array.from({ length: G.jumlahMakanan }, (_, i) => i);
+      for (let i = foodBag.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [foodBag[i], foodBag[j]] = [foodBag[j], foodBag[i]];
+      }
+    }
+    return foodBag.pop();
+  }
+
+  // ---------- Ledakan ----------
+  const EXPLOSION_FRAMES = 50; // lama ledakan (~0,8 detik)
+
+  function startExplosion() {
+    if (state === "exploding") return;
+    state = "exploding";
+    playSfx("ledakan");
+    explosion = { t: 0, x: player.x + player.w / 2, y: player.y + player.h / 2 };
+  }
+
+  // ---------- Jembatan ke bagian tampilan (meong-gambar.js) ----------
+  const S = {
+    canvas, ctx, W, H, pauseButtons, EXPLOSION_FRAMES,
+    get state() { return state; },         get score() { return score; },
+    get highScore() { return highScore; }, get lives() { return lives; },
+    get items() { return items; },         get player() { return player; },
+    get chewTimer() { return chewTimer; }, get explosion() { return explosion; },
+    get musikMati() { return musikMati; },
+    skalaKucing: SKALA_KUCING,
+  };
+  const G = window.MeongGambar(S);   // G.draw() menggambar satu frame
+
+  // ---------- Loop ----------
+  function loop() {
+    if (!active) { looping = false; return; } // berhenti kalau game tidak ditampilkan
+    update();
+    perbaruiMusik();
+    G.draw();
+    requestAnimationFrame(loop);
+  }
+
+  // ---------- Dipanggil dari menu ----------
+  function open() {
+    G.aturResolusi();
+    active = true;
+    for (const k in keys) delete keys[k];
+    highScore = Number(localStorage.getItem("highScoreBintang")) || 0;
+    resetGame();
+    state = "menu";
+    siapkanMusik();                        // coba langsung; kalau diblokir browser, mulai di interaksi pertama
+    if (!looping) {
+      looping = true;
+      loop();
+    }
+  }
+
+  function close() {
+    saveHighScore();
+    active = false;
+    hentikanMusik();                       // game ditutup -> musik berhenti
+    canvas.style.cursor = "default";
+  }
+
+  open(); // langsung jalan begitu halaman dibuka
+})();

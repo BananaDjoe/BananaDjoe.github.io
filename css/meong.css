@@ -1,0 +1,71 @@
+/* ===== Meong (halaman sendiri) ===== */
+:root{box-sizing:border-box}
+*,*::before,*::after{box-sizing:border-box}
+html,body{width:100%;height:100%;margin:0;overflow:hidden}
+body{
+  background:#0b1736;font-family:sans-serif;
+  display:flex;align-items:center;justify-content:center;
+  overflow:hidden;
+}
+canvas{
+  display:block;
+  width:min(100%,calc((100vh - 24px) * .75));
+  width:min(100%,calc((100dvh - 24px) * .75));
+  height:auto;aspect-ratio:3/4;
+  background:url('../js/gambar/background/background.jpg') center bottom / cover no-repeat,linear-gradient(#1e3a8a,#1e40af);
+  border:4px solid #60a5fa;border-radius:12px;
+}
+
+/* ===== Warna dan ukuran TAMPILAN game (dibaca oleh meong-gambar.js) ===== */
+:root{
+  /* warna tulisan di kanvas */
+  --m-teks:#fff;            /* skor, tulisan putih */
+  --m-hijau:#bbf7d0;        /* rekor dan petunjuk */
+  --m-judul:#f9f7f3;        /* tulisan Meong */
+  --m-kuning:#fde047;       /* "Press SPACE...", PAUSE */
+  --m-merah:#f87171;        /* GAME OVER */
+  --m-garis-teks:#000;      /* garis pinggir tulisan Meong dan Your Score */
+  --m-redup:rgba(0,0,0,0.6);/* layar gelap saat pause dan game over */
+  --m-tombol:#16a34a;       /* tombol di layar pause */
+
+  /* warna hati nyawa */
+  --m-hati-garis:#000; --m-hati-merah:#ed1c24; --m-hati-tua:#a51e22; --m-hati-putih:#fff;
+  --m-font:"Press Start 2P", monospace;   /* jenis huruf pixel */
+  --m-skala-teks:0.7;       /* ukuran semua tulisan; font pixel itu lebar, jadi dikecilkan */
+  /* ukuran gambar di layar (dalam satuan kanvas 480 x 640) */
+  --m-ukuran-makanan:50;    /* sisi terpanjang makanan */
+  --m-lebar-kucing:90;      /* kucing pemain */
+  --m-lebar-ketawa:180;     /* kucing ketawa di layar game over */
+  --m-ukuran-ledakan:150;   /* ledakan */
+  --m-skala-bom:3.2;        /* bom = jari-jari x angka ini */
+}
+
+@media (max-width:900px){
+/* Ponsel: kanvas memenuhi area yang terlihat pada orientasi tegak maupun landscape. */
+canvas{
+  width:100vw;
+  width:100dvw;
+  height:100vh;
+  height:100dvh;
+  max-width:none;
+  aspect-ratio:auto;
+  border:0;
+  border-radius:0;
+  touch-action:none;
+}
+}
+.kontrol-sentuh{display:none}
+@media (orientation:landscape) and (max-width:900px) and (pointer:coarse){
+  .kontrol-sentuh{display:contents}
+  .tombol-arah{
+    position:fixed;z-index:2;top:50%;transform:translateY(-50%);
+    width:clamp(54px,10vw,76px);height:clamp(64px,16vh,96px);
+    border:2px solid rgba(255,255,255,.85);border-radius:16px;
+    background:rgba(11,23,54,.58);color:#fff;font-size:clamp(24px,5vw,36px);
+    box-shadow:0 3px 12px rgba(0,0,0,.35);touch-action:none;
+    -webkit-tap-highlight-color:transparent;user-select:none;
+  }
+  .tombol-arah[data-arah="left"]{left:max(12px,env(safe-area-inset-left))}
+  .tombol-arah[data-arah="right"]{right:max(12px,env(safe-area-inset-right))}
+  .tombol-arah:active{background:rgba(96,165,250,.82);transform:translateY(-50%) scale(.96)}
+}
