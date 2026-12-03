@@ -25,4 +25,35 @@
   });
 })();
 
-
+// Setelah tombol Exit mengembalikan pemain dari game, lewati entri halaman
+// internal yang tersisa saat tombol Back ditekan, supaya keluar situs cukup sekali.
+(function () {
+  const kunci = "meongExitBackSkip";
+  const masaAktif = 120000;
+  function tanganiRiwayatKeluar() {
+    let status;
+    try { status = sessionStorage.getItem(kunci); } catch (e) { return; }
+    if (!status) return;
+    const [tahap, waktuTeks] = status.split(":");
+    const waktu = Number(waktuTeks);
+    if (!waktu || Date.now() - waktu > masaAktif) {
+      try { sessionStorage.removeItem(kunci); } catch (e) {}
+      return;
+    }
+    if (tahap === "landing") {
+      try { sessionStorage.setItem(kunci, `armed:${waktu}`); } catch (e) {}
+      return;
+    }
+    if (tahap === "armed") {
+      try { sessionStorage.removeItem(kunci); } catch (e) {}
+      window.history.back();
+    }
+  }
+  window.addEventListener("pageshow", tanganiRiwayatKeluar);
+  window.addEventListener("popstate", tanganiRiwayatKeluar);
+  document.addEventListener("click", (event) => {
+    if (event.target.closest("a[href]")) {
+      try { sessionStorage.removeItem(kunci); } catch (e) {}
+    }
+  });
+})();

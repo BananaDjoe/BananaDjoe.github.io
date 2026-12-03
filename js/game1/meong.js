@@ -448,6 +448,7 @@
   // (posisi tombol dihitung di meong-gambar.js). Spasi / Enter di keyboard tetap bisa dipakai.
   function keluarKeBeranda() {
     const beranda = new URL("../", window.location.href).href;
+    try { sessionStorage.setItem("meongExitBackSkip", `landing:${Date.now()}`); } catch (e) {}
     try {
       const halamanSebelumnya = document.referrer ? new URL(document.referrer) : null;
       if (halamanSebelumnya && halamanSebelumnya.origin === window.location.origin && history.length > 1) {
