@@ -195,6 +195,23 @@ window.MeongGambar = function (S) {
   const imgBom = new Image();
   imgBom.src = "../js/gambar/duarr/bom.png";
 
+  const imgHadiah = [1, 2].map((nomor) => {
+    const img = new Image();
+    img.src = "../js/gambar/hadiah/hadiah-" + nomor + ".png";
+    return img;
+  });
+
+  function drawHadiah(x, y, r, index) {
+    const img = imgHadiah[index] || imgHadiah[0];
+    if (!img.complete || img.naturalWidth === 0) {
+      drawBlindBox(x, y, r);
+      return;
+    }
+    const w = r * 3.0, h = w * img.naturalHeight / img.naturalWidth;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, Math.round(x - w / 2), Math.round(y - h / 2), w, h);
+  }
+
   function drawBlindBox(x, y, r) {
     const s = r * 1.55;
     ctx.save();
@@ -205,10 +222,86 @@ window.MeongGambar = function (S) {
     ctx.fillStyle = "#8f4fca"; ctx.fillRect(-s / 2, 2, s, s / 2 - 2);
     ctx.fillStyle = "#ffd66b"; ctx.fillRect(-s / 2, -s / 2 + 3, s, 4); ctx.fillRect(-3, -s / 2, 6, s);
     ctx.fillStyle = "#fff1a8"; ctx.fillRect(-s / 2 + 4, -s / 2 + 6, 3, 3);
-    ctx.fillStyle = "#fff"; ctx.font = "bold 17px monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText("?", 0, 4);
     ctx.fillStyle = "#ffe987"; ctx.fillRect(-s / 2 - 7, -s / 2 - 7, 4, 4); ctx.fillRect(s / 2 + 3, s / 2 + 3, 4, 4);
+    ctx.fillRect(-s / 2 + 5, s / 2 + 4, 3, 3); ctx.fillRect(s / 2 - 8, -s / 2 + 6, 3, 3);
     ctx.restore();
+  }
+
+  function drawGachaSymbol(type, x, y, fruit) {
+    if (type === "heart") {
+      drawHeart(x - 19.5, y - 16.5, 3);
+    } else if (type === "bomb") {
+      drawBomb(x, y, 25);
+    } else {
+      drawFood(x, y, fruit);
+    }
+  }
+
+  function drawGacha() {
+    const cx = W / 2, cy = H / 2 - 28;
+    ctx.fillStyle = "rgba(9, 14, 36, 0.78)";
+    ctx.fillRect(0, 0, W, H);
+
+    // Satu gulungan vertikal berisi ikon hati, bom, dan makanan.
+    const kartu = { x: cx - 78, y: cy - 65, w: 156, h: 130 };
+    ctx.fillStyle = "#4a315a";
+    ctx.beginPath(); ctx.roundRect(kartu.x, kartu.y, kartu.w, kartu.h, 14); ctx.fill();
+    ctx.strokeStyle = "#ffd66b"; ctx.lineWidth = 4; ctx.stroke();
+
+    const jendela = { x: cx - 52, y: cy - 45, w: 104, h: 90 };
+    ctx.save();
+    ctx.beginPath(); ctx.roundRect(jendela.x, jendela.y, jendela.w, jendela.h, 8); ctx.clip();
+    ctx.fillStyle = "#201b35"; ctx.fillRect(jendela.x, jendela.y, jendela.w, jendela.h);
+    if (!S.gachaRevealed) {
+      const position = S.gachaPosition, symbols = S.gachaSymbols;
+      const tengah = Math.floor(position);
+      for (let i = tengah - 1; i <= tengah + 2; i++) {
+        const type = symbols[i] || "food";
+        const y = cy + (i - position) * 54;
+        drawGachaSymbol(type, cx, y, S.gachaFruit);
+      }
+      ctx.fillStyle = "rgba(255, 214, 107, 0.28)";
+      ctx.fillRect(jendela.x, cy - 26, jendela.w, 52);
+      ctx.strokeStyle = "#ffe18b"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(jendela.x, cy - 26); ctx.lineTo(jendela.x + jendela.w, cy - 26); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(jendela.x, cy + 26); ctx.lineTo(jendela.x + jendela.w, cy + 26); ctx.stroke();
+    } else if (S.gachaType === "heart") {
+      drawHeart(cx - 32.5, cy - 27.5, 5);
+    } else if (S.gachaType === "bomb") {
+      drawBomb(cx, cy, 32);
+    } else {
+      drawGachaSymbol("food", cx, cy, S.gachaFruit);
+    }
+    ctx.restore();
+
+    if (S.gachaRevealed && S.gachaType === "food") {
+      drawText("Skor +" + S.gachaBonus, cx, cy + 91, 24, C.teks, "center", C.garisTeks, { bayangan: "#000a" });
+    }
+  }
+
+  function drawHadiahKembangApi() {
+    const aktif = S.rewardFireworkFrames > 0;
+    if (aktif && !hadiahKembangApiAktif) {
+      buatLedakanHadiah(W * 0.38, H * 0.42);
+      buatLedakanHadiah(W * 0.62, H * 0.34);
+    }
+    hadiahKembangApiAktif = aktif;
+    const now = performance.now(), dt = Math.min(0.08, (now - hadiahKembangApiTerakhir) / 1000);
+    hadiahKembangApiTerakhir = now;
+    if (state !== "paused") {
+      for (const p of partikelHadiah) {
+        p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 28 * dt; p.umur += dt;
+      }
+      for (let i = partikelHadiah.length - 1; i >= 0; i--) {
+        if (partikelHadiah[i].umur >= partikelHadiah[i].hidup) partikelHadiah.splice(i, 1);
+      }
+    }
+    for (const p of partikelHadiah) {
+      ctx.globalAlpha = Math.max(0, 1 - p.umur / p.hidup);
+      ctx.fillStyle = p.warna;
+      ctx.fillRect(Math.round(p.x / 3) * 3, Math.round(p.y / 3) * 3, 3, 3);
+    }
+    ctx.globalAlpha = 1;
   }
 
   function drawBomb(x, y, r) {
@@ -260,12 +353,50 @@ window.MeongGambar = function (S) {
   }
 
   function drawLives() {
-    const u = 2;                       // ukuran 1 piksel (naikkan untuk hati lebih besar)
-    const heartW = 13 * u;
-    const gap = 4;
+    const u = 2, heartW = 13 * u, heartH = 11 * u, gap = 4;
+    const hit = S.lifeHitFrames;
+    const progress = hit > 0 ? 1 - hit / 26 : 0;
+    const pop = hit > 0 ? 1 + Math.sin(progress * Math.PI) * 0.35 : 1;
+    const gain = S.lifeGainFrames;
+    const gainProgress = gain > 0 ? 1 - gain / 34 : 0;
+
     for (let i = 0; i < lives; i++) {
       const x = W - 16 - heartW - i * (heartW + gap);
-      drawHeart(x, 14, u);
+      const wobble = hit > 0 ? Math.sin(performance.now() / 18 + i) * Math.min(5, hit * 0.2) : 0;
+      const turun = hit > 0 ? Math.cos(performance.now() / 15 + i) * 1.5 : 0;
+      const hatiBaru = gain > 0 && i === S.gainedLifeIndex;
+      let popTambah = 1, lompat = 0;
+      if (hatiBaru) {
+        popTambah = gainProgress < 0.35
+          ? 0.25 + 1.25 * Math.sin((gainProgress / 0.35) * Math.PI / 2)
+          : 1.5 - 0.5 * ((gainProgress - 0.35) / 0.65);
+        lompat = -Math.sin(gainProgress * Math.PI) * 7;
+        const cx = x + heartW / 2, cy = 14 + heartH / 2 + lompat;
+        ctx.save();
+        ctx.globalAlpha = 0.55 * (1 - gainProgress);
+        const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, 25);
+        glow.addColorStop(0, "#ffe68a");
+        glow.addColorStop(1, "rgba(255, 230, 138, 0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(cx - 25, cy - 25, 50, 50);
+        ctx.restore();
+      }
+      ctx.save();
+      if (hatiBaru) ctx.globalAlpha = 0.65 + gainProgress * 0.35;
+      ctx.translate(x + heartW / 2 + wobble, 14 + heartH / 2 + turun + lompat);
+      ctx.scale(pop * popTambah, pop * popTambah);
+      drawHeart(-heartW / 2, -heartH / 2, u);
+      ctx.restore();
+    }
+    if (hit > 0) {
+      const i = S.lostLifeIndex, x = W - 16 - heartW - i * (heartW + gap);
+      ctx.save();
+      ctx.globalAlpha = Math.max(0.12, hit / 26);
+      ctx.translate(x + heartW / 2 + Math.sin(performance.now() / 16) * 5, 14 + heartH / 2);
+      const scale = 0.72 + progress * 0.58 + Math.sin(performance.now() / 25) * 0.08;
+      ctx.scale(scale, scale);
+      drawHeart(-heartW / 2, -heartH / 2, u);
+      ctx.restore();
     }
   }
 
@@ -554,6 +685,16 @@ window.MeongGambar = function (S) {
   for (let i = 0; i < 34; i++) salju.push({ x: Math.random() * W, y: Math.random() * H,
     ukuran: Math.random() < 0.7 ? 2 : 3, laju: 20 + Math.random() * 42, goyang: Math.random() * 6.28 });
   const kembangApi = [];
+  const partikelHadiah = [];
+  let hadiahKembangApiAktif = false, hadiahKembangApiTerakhir = performance.now();
+  function buatLedakanHadiah(x, y) {
+    const warna = ["#ffd66b", "#ff8bbd", "#91e8ff", "#d7a5ff", "#fff4c7"];
+    for (let i = 0; i < 20; i++) {
+      const a = i * Math.PI * 2 / 20, laju = 55 + Math.random() * 65;
+      partikelHadiah.push({ x, y, vx: Math.cos(a) * laju, vy: Math.sin(a) * laju,
+        umur: 0, hidup: 0.75 + Math.random() * 0.45, warna: warna[Math.floor(Math.random() * warna.length)] });
+    }
+  }
   let kembangApiBerikutnya = 2.5, musimTerakhir = performance.now();
 
   function drawEfekMusimDingin() {
@@ -588,6 +729,7 @@ window.MeongGambar = function (S) {
     ctx.restore(); ctx.globalAlpha = 0.82; ctx.fillStyle = "#f5fbff";
     for (const f of salju) ctx.fillRect(Math.round(f.x), Math.round(f.y), f.ukuran, f.ukuran);
     ctx.globalAlpha = 1;
+    drawSaljuRumput();
   }
 
   function drawBintangJatuh() {
@@ -814,6 +956,36 @@ window.MeongGambar = function (S) {
     }
   }
 
+  const saljuRumput = (function () {
+    let seed = 20261204;
+    const acakTetap = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    const daftar = [];
+    for (let i = 0; i < 72; i++) {
+      daftar.push({
+        x: Math.round(acakTetap() * (W - 12) / 3) * 3 + 3,
+        y: Math.round((DARAT_Y1 + 4 + acakTetap() * (DARAT_Y2 - DARAT_Y1 - 8)) / 3) * 3,
+        w: (1 + Math.floor(acakTetap() * 4)) * 3,
+      });
+    }
+    for (const o of tanaman) {
+      if (acakTetap() < 0.68) {
+        daftar.push({ x: o.x - 3, y: o.y - 3, w: (2 + Math.floor(acakTetap() * 3)) * 3 });
+      }
+    }
+    return daftar;
+  })();
+
+  function drawSaljuRumput() {
+    ctx.save();
+    for (const p of saljuRumput) {
+      ctx.fillStyle = "#cfe4f5";
+      ctx.fillRect(p.x, p.y + 2, p.w, 3);
+      ctx.fillStyle = "#f5fbff";
+      ctx.fillRect(p.x + 3, p.y, Math.max(3, p.w - 3), 3);
+    }
+    ctx.restore();
+  }
+
   // ---------- Makanan ----------
   const FOOD_FILES = [
     "ayam", "ikan-lele", "ikan-badut", "ikan-matang", "ikan-merah",
@@ -880,8 +1052,16 @@ window.MeongGambar = function (S) {
     const drawH = drawW * rasio;
     const cx = player.x + player.w / 2;
     const yAtas = player.y + player.h - 65 + U.kucing * rasio - drawH;   // garis kaki kucing tetap di tempat semula
+    const getar = S.shakeAmount;
+    const goyangX = getar > 0 ? Math.sin(performance.now() / 22) * getar * 1.5 : 0;
+    const goyangY = getar > 0 ? Math.cos(performance.now() / 18) * getar * 0.35 : 0;
+    const putar = getar > 0 ? Math.sin(performance.now() / 24) * Math.min(0.14, getar * 0.022) : 0;
     ctx.imageSmoothingEnabled = false; // biar pixel art tetap tajam
-    ctx.drawImage(img, cx - drawW / 2, yAtas, drawW, drawH);
+    ctx.save();
+    ctx.translate(cx + goyangX, yAtas + drawH / 2 + goyangY);
+    ctx.rotate(putar);
+    ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+    ctx.restore();
   }
 
   // ---------- Tulisan ----------
@@ -1094,11 +1274,19 @@ window.MeongGambar = function (S) {
 
     items.forEach((it) => {
       if (it.type === "star") drawFood(it.x, it.y, it.fruit);
-      else if (it.type === "blindbox") drawBlindBox(it.x, it.y, it.r);
+      else if (it.type === "blindbox") drawHadiah(it.x, it.y, it.r, it.giftIndex);
       else drawBomb(it.x, it.y, it.r);
     });
     if (state === "exploding") drawExplosion();
     else if (state !== "gameover" && state !== "menu") drawPlayer();
+
+    // Kilatan merah saat kucing terkena bom; HUD hati digambar setelahnya tetap jelas.
+    if (S.shakeAmount > 0 && (state === "playing" || state === "exploding" ||
+        (state === "gacha" && S.gachaRevealed && S.gachaType === "bomb"))) {
+      const merah = Math.min(0.16, S.shakeAmount * 0.018);
+      ctx.fillStyle = "rgba(245, 45, 58, " + merah + ")";
+      ctx.fillRect(0, 0, W, H);
+    }
 
     // HUD (skor dan nyawa): disembunyikan di menu, muncul setelah pemain menekan Start
     if (state !== "menu") {
@@ -1108,16 +1296,8 @@ window.MeongGambar = function (S) {
         { bayangan: "#0006" });
       drawLives();
     }
-    if (S.rewardTimer > 0 && S.rewardMessage) {
-      const teks = S.rewardMessage;
-      ctx.save(); ctx.font = "bold 15px " + FONT;
-      const lebar = Math.min(W - 28, Math.max(190, ctx.measureText(teks).width + 28));
-      ctx.fillStyle = "rgba(42, 24, 62, 0.92)";
-      ctx.beginPath(); ctx.roundRect(W / 2 - lebar / 2, 72, lebar, 34, 8); ctx.fill();
-      ctx.strokeStyle = "#ffd66b"; ctx.lineWidth = 2; ctx.stroke();
-      drawText(teks, W / 2, 95, 15, "#fff4c7", "center", "#563568");
-      ctx.restore();
-    }
+    if (state === "gacha") drawGacha();
+    drawHadiahKembangApi();
 
     if (state !== "menu") opsiBuka = false;                   // keluar dari menu -> layar Option tertutup
     if (state === "menu" && opsiBuka) {

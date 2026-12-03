@@ -32,7 +32,9 @@
 
   // ---------- State ----------
   let player, items, score, lives, spawnTimer, speedBonus, state, highScore;
-  let nextBlindBoxScore = 50, rewardMessage = "", rewardTimer = 0, shakeFrames = 0;
+  let nextBlindBoxScore = 100, shakeFrames = 0;
+  let lifeHitFrames = 0, lostLifeIndex = 0, lifeGainFrames = 0, gainedLifeIndex = -1;
+  let gacha = null, rewardFireworkFrames = 0;
   const keys = {};
 
   let active = false;   // true kalau game ini sedang ditampilkan
@@ -309,6 +311,50 @@
     } catch (e) { return false; }
   }
 
+  function nadaGacha(freq, jeda, durasi, volume, bentuk, akhir) {
+    try {
+      siapkanMusik();
+      if (!audioCtx || audioCtx.state === "closed") return;
+      const mulai = audioCtx.currentTime + jeda;
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = bentuk;
+      o.frequency.setValueAtTime(freq, mulai);
+      if (akhir) o.frequency.exponentialRampToValueAtTime(akhir, mulai + durasi);
+      g.gain.setValueAtTime(0.0001, mulai);
+      g.gain.exponentialRampToValueAtTime(volume, mulai + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, mulai + durasi);
+      o.connect(g);
+      g.connect(audioCtx.destination);
+      o.start(mulai);
+      o.stop(mulai + durasi + 0.02);
+    } catch (e) { /* jika Web Audio tidak didukung, game tetap berjalan */ }
+  }
+
+  function suaraGachaMulai() {
+    nadaGacha(440, 0, 0.12, 0.12, "triangle", 660);
+    nadaGacha(660, 0.1, 0.16, 0.10, "triangle", 880);
+  }
+
+  function suaraGachaGulung(frame) {
+    const nada = [330, 392, 494, 587, 494, 659][Math.floor(frame / 12) % 6];
+    nadaGacha(nada, 0, 0.13, 0.10, "triangle", nada * 1.04);
+    nadaGacha(nada * 2, 0, 0.055, 0.04, "square");
+  }
+
+  function suaraBom8Bit() {
+    nadaGacha(520, 0, 0.085, 0.15, "square", 245);
+    nadaGacha(185, 0.015, 0.12, 0.11, "triangle", 82);
+  }
+
+  function suaraHadiahGacha(type) {
+    if (type === "bomb") {
+      suaraBom8Bit();
+    } else {
+      [784, 988, 1175].forEach((f, i) => nadaGacha(f, i * 0.09, 0.18, 0.14, "triangle", f * 1.02));
+      nadaGacha(1568, 0.2, 0.22, 0.07, "sine");
+    }
+  }
+
   // satu nada: muncul cepat lalu meluruh, bunyinya khas chiptune
   function nada(freq, t, dur, tipe, vol) {
     const o = audioCtx.createOscillator(), g = audioCtx.createGain();
@@ -434,10 +480,14 @@
     lives = 5;
     spawnTimer = 0;
     speedBonus = 0;
-    nextBlindBoxScore = 50;
-    rewardMessage = "";
-    rewardTimer = 0;
+    nextBlindBoxScore = 100;
     shakeFrames = 0;
+    lifeHitFrames = 0;
+    lostLifeIndex = 0;
+    lifeGainFrames = 0;
+    gainedLifeIndex = -1;
+    gacha = null;
+    rewardFireworkFrames = 0;
     chewTimer = 0;
     explosion = null;
   }
@@ -615,7 +665,7 @@
     items.push({
       x: 20 + Math.random() * (W - 40),
       y: -20,
-      r: (isBomb ? 16 : isBlindBox ? 17 : 20) * SKALA_KUCING,
+      r: (isBomb ? 16 : isBlindBox ? 19 : 20) * SKALA_KUCING,
       vy: isBlindBox
         ? 2.0 + speedBonus * 0.35
         : isBomb
@@ -623,6 +673,7 @@
           : 1.8 + Math.random() * 0.9 + speedBonus,
       type: isBomb ? "bomb" : isBlindBox ? "blindbox" : "star",
       fruit: type === "star" ? nextFood() : -1,
+      giftIndex: isBlindBox ? Math.floor(Math.random() * 2) : -1,
       angle: 0,
     });
   }
@@ -631,9 +682,7 @@
     score += amount;
     while (score >= nextBlindBoxScore) {
       spawnItem("blindbox");
-      nextBlindBoxScore += 50;
-      rewardMessage = "BLIND BOX MUNCUL!";
-      rewardTimer = 150;
+      nextBlindBoxScore += 100;
     }
   }
 
@@ -646,17 +695,73 @@
 
   function kenaBom() {
     triggerShake();
+    lostLifeIndex = Math.max(0, lives - 1);
+    lifeHitFrames = 26;
     if (lives <= 1) {
       lives = 0;
       startExplosion();
     } else {
       lives--;
+      suaraBom8Bit();
+    }
+  }
+
+  function mulaiGacha() {
+    const undian = Math.floor(Math.random() * 3);
+    let type = undian === 0 ? "bomb" : undian === 1 ? "heart" : "food";
+    if (type === "heart" && lives >= 5) type = "food";
+    const stopIndex = 42;
+    const symbols = Array.from({ length: stopIndex + 1 }, () =>
+      ["heart", "bomb", "food"][Math.floor(Math.random() * 3)]);
+    symbols[stopIndex] = type;
+    gacha = {
+      frame: 0, position: 0, stopIndex, symbols, type,
+      bonus: type === "food" ? [5, 10, 15, 20, 25, 30][Math.floor(Math.random() * 6)] : 0,
+      fruit: nextFood(), applied: false, afterState: "playing",
+    };
+    siapkanMusik();
+    suaraGachaMulai();
+    state = "gacha";
+  }
+
+  function berikanHadiahGacha() {
+    if (!gacha || gacha.applied) return;
+    gacha.applied = true;
+    if (gacha.type === "bomb") {
+      kenaBom();
+      gacha.afterState = state === "exploding" ? "exploding" : "playing";
+      state = "gacha";
+    } else if (gacha.type === "heart") {
+      suaraHadiahGacha(gacha.type);
+      gainedLifeIndex = lives;
+      lives = Math.min(5, lives + 1);
+      lifeGainFrames = 34;
+      rewardFireworkFrames = 105;
+    } else {
+      suaraHadiahGacha(gacha.type);
+      addScore(gacha.bonus);
+      rewardFireworkFrames = 105;
     }
   }
 
   function update() {
     if (shakeFrames > 0) shakeFrames--;
-    if (rewardTimer > 0) rewardTimer--;
+    if (lifeHitFrames > 0) lifeHitFrames--;
+    if (lifeGainFrames > 0) lifeGainFrames--;
+    if (rewardFireworkFrames > 0) rewardFireworkFrames--;
+    if (state === "gacha") {
+      gacha.frame++;
+      if (gacha.frame < 105 && gacha.frame % 12 === 0) suaraGachaGulung(gacha.frame);
+      const progress = Math.min(1, gacha.frame / 105);
+      gacha.position = gacha.stopIndex * (1 - Math.pow(1 - progress, 3));
+      if (gacha.frame >= 105 && !gacha.applied) berikanHadiahGacha();
+      if (gacha.frame >= 225) {
+        const nextState = gacha.afterState;
+        gacha = null;
+        state = nextState;
+      }
+      return;
+    }
     if (state === "exploding") {
       explosion.t++;
       if (explosion.t > EXPLOSION_FRAMES) endGame();
@@ -673,12 +778,15 @@
     // Kecepatan makanan dan bom naik sedikit setiap 100 skor.
     speedBonus = Math.min(3, Math.floor(score / 100) * 0.4);
 
-    // Makanan lebih sering muncul; peluang bom dan irama spawn naik pelan seiring skor.
+    // Batasi makanan yang berbarengan di layar; batasnya naik seiring skor.
     spawnTimer--;
     if (spawnTimer <= 0) {
-      const starChance = Math.min(0.95, 0.78 + score * 0.0006);
+      const batasMakanan = 5;
+      let makananJatuh = 0;
+      for (const item of items) if (item.type === "star") makananJatuh++;
+      const starChance = Math.min(0.95, 0.65 + score * 0.00075);
       const bombChance = Math.min(0.28, 0.12 + Math.floor(score / 25) * 0.016);
-      if (Math.random() < starChance) spawnItem("star");
+      if (makananJatuh < batasMakanan && Math.random() < starChance) spawnItem("star");
       if (Math.random() < bombChance) spawnItem("bomb");
       spawnTimer = Math.max(30, 50 - Math.floor(score / 50) * 4);
     }
@@ -699,29 +807,14 @@
       if (hit) {
         chewTimer = 12; // ~0,2 detik
         if (it.type === "star") {
-          addScore(1);
+          addScore(2);
           playSfx("makan");
         } else if (it.type === "bomb") {
           kenaBom();
         } else {
-          const hadiah = Math.floor(Math.random() * 3);
-          if (hadiah === 0) {
-            rewardMessage = "BLIND BOX: BOM! -1 HEART";
-            kenaBom();
-          } else if (hadiah === 1) {
-            if (lives < 5) {
-              lives++;
-              rewardMessage = "BLIND BOX: +1 HEART!";
-            } else {
-              addScore(10);
-              rewardMessage = "HEART FULL: +10 SCORE!";
-            }
-          } else {
-            const bonus = [5, 10, 15, 20, 25, 30][Math.floor(Math.random() * 6)];
-            addScore(bonus);
-            rewardMessage = "BLIND BOX: +" + bonus + " SCORE!";
-          }
-          rewardTimer = 150;
+          items.splice(i, 1);
+          mulaiGacha();
+          break;
         }
         items.splice(i, 1);
         continue;
@@ -769,8 +862,17 @@
     get highScore() { return highScore; }, get lives() { return lives; },
     get items() { return items; },         get player() { return player; },
     get chewTimer() { return chewTimer; }, get explosion() { return explosion; },
-    get rewardMessage() { return rewardMessage; }, get rewardTimer() { return rewardTimer; },
     get shakeAmount() { return shakeFrames > 0 ? Math.min(9, shakeFrames * 0.55) : 0; },
+    get lifeHitFrames() { return lifeHitFrames; }, get lostLifeIndex() { return lostLifeIndex; },
+    get lifeGainFrames() { return lifeGainFrames; }, get gainedLifeIndex() { return gainedLifeIndex; },
+    get gachaFrame() { return gacha ? gacha.frame : 0; },
+    get gachaPosition() { return gacha ? gacha.position : 0; },
+    get gachaSymbols() { return gacha ? gacha.symbols : []; },
+    get gachaType() { return gacha ? gacha.type : ""; },
+    get gachaBonus() { return gacha ? gacha.bonus : 0; },
+    get gachaFruit() { return gacha ? gacha.fruit : -1; },
+    get gachaRevealed() { return !!(gacha && gacha.applied); },
+    get rewardFireworkFrames() { return rewardFireworkFrames; },
     get musikMati() { return musikMati; },
     skalaKucing: SKALA_KUCING,
   };
