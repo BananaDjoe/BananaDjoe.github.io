@@ -58,12 +58,25 @@ canvas{
   }
 }
 
-/* Kontrol sentuh hanya terlihat pada HP landscape. */
-.kontrol-sentuh{display:none!important}
+/* Tombol kontrol hanya muncul pada perangkat layar sentuh. */
+.kontrol-sentuh{display:none}
+.tombol-arah{display:none}
+@media (pointer:coarse){
+  .kontrol-sentuh{display:contents}
+  .tombol-pause{
+    display:grid;place-items:center;position:fixed;z-index:5;
+    width:48px;height:48px;padding:0;
+    border:2px solid rgba(255,255,255,.9);border-radius:12px;
+    background:rgba(11,23,54,.72);color:#fff;
+    font-size:20px;font-weight:700;line-height:1;
+    box-shadow:0 3px 12px rgba(0,0,0,.35);
+    touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;
+  }
+  .tombol-pause[hidden]{display:none!important}
+}
 @media (orientation:landscape) and (pointer:coarse){
-  .kontrol-sentuh{display:contents!important}
   .tombol-arah{
-    position:fixed;z-index:2;top:50%;transform:translateY(-50%);
+    display:block;position:fixed;z-index:2;top:50%;transform:translateY(-50%);
     width:clamp(54px,10vw,76px);height:clamp(64px,16vh,96px);
     border:2px solid rgba(255,255,255,.85);border-radius:16px;
     background:rgba(11,23,54,.58);color:#fff;font-size:clamp(24px,5vw,36px);

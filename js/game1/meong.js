@@ -9,6 +9,7 @@
 (function () {
   const canvas = document.getElementById("game");
   const ctx = canvas.getContext("2d");
+  const pauseButton = document.getElementById("tombol-pause");
 
   const W = 480;   // ukuran "dunia" game (koordinat), bukan jumlah piksel di layar
   const H = 640;
@@ -501,6 +502,26 @@
     else if (state === "paused") state = "playing";
   }
 
+  pauseButton?.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    togglePause();
+    if (audioCtx && audioCtx.state === "running") perbaruiMusik();
+  });
+
+  function perbaruiTombolPause() {
+    if (!pauseButton) return;
+    const perangkatSentuh = window.matchMedia("(pointer: coarse)").matches;
+    const tampil = active && perangkatSentuh && state === "playing";
+    pauseButton.hidden = !tampil;
+    if (!tampil) return;
+    const rect = canvas.getBoundingClientRect();
+    pauseButton.style.left = `${Math.round(rect.right - 60)}px`;
+    pauseButton.style.top = `${Math.round(rect.top + 12)}px`;
+    pauseButton.innerHTML = state === "paused" ? "&#9654;" : "&#10074;&#10074;";
+    pauseButton.setAttribute("aria-label", state === "paused" ? "Lanjutkan permainan" : "Jeda permainan");
+  }
+
   function saveHighScore() {
     if (score > highScore) {
       highScore = score;
@@ -652,6 +673,7 @@
     if (!active) { looping = false; return; } // berhenti kalau game tidak ditampilkan
     update();
     perbaruiMusik();
+    perbaruiTombolPause();
     G.draw();
     requestAnimationFrame(loop);
   }
