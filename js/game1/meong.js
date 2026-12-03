@@ -446,6 +446,18 @@
 
   // Di menu dan game over, game hanya jalan kalau yang diklik / disentuh adalah tombolnya
   // (posisi tombol dihitung di meong-gambar.js). Spasi / Enter di keyboard tetap bisa dipakai.
+  function keluarKeBeranda() {
+    const beranda = new URL("../", window.location.href).href;
+    try {
+      const halamanSebelumnya = document.referrer ? new URL(document.referrer) : null;
+      if (halamanSebelumnya && halamanSebelumnya.origin === window.location.origin && history.length > 1) {
+        window.history.back();
+        return;
+      }
+    } catch (e) { /* jika referrer tidak bisa dibaca, buka beranda langsung */ }
+    window.location.replace(beranda);
+  }
+
   function klikDiTombol(pos) {
     const tombol = G.tombolDi(pos);                    // "ulang" (Start / Play Again), "keluar" (Exit), "suara" (ikon musik), atau null
     if (tombol === "suara") toggleMusik();
@@ -454,7 +466,7 @@
     else if (tombol === "musik") toggleMusik();       // saklar Music di layar Option (sama dengan ikon suara)
     else if (tombol === "mode") G.ubahMode();         // saklar Dark Mode di layar Option
     else if (tombol === "keluar") goToMenu();
-    else if (tombol === "exit") window.location.replace(new URL("../", window.location.href).href);
+    else if (tombol === "exit") keluarKeBeranda();
     else if (tombol) startIfNeeded();
   }
 
