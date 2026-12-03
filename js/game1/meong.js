@@ -516,8 +516,8 @@
     pauseButton.hidden = !tampil;
     if (!tampil) return;
     const rect = canvas.getBoundingClientRect();
-    pauseButton.style.left = `${Math.round(rect.right - 60)}px`;
-    pauseButton.style.top = `${Math.round(rect.top + 12)}px`;
+    pauseButton.style.left = `${Math.round(rect.right - 50)}px`;
+    pauseButton.style.top = `${Math.round(rect.top + 54)}px`;
     pauseButton.innerHTML = state === "paused" ? "&#9654;" : "&#10074;&#10074;";
     pauseButton.setAttribute("aria-label", state === "paused" ? "Lanjutkan permainan" : "Jeda permainan");
   }
