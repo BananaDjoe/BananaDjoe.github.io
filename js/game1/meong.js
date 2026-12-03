@@ -79,30 +79,34 @@
     if (name === "gameover" && suaraGameOver()) return;
     const a = sfx[name];
     if (!a) return;
-    // Pakai suara ledakan asli dulu; Web Audio hanya cadangan jika OGG gagal diputar.
     if (name === "ledakan") {
-      if (a._audioTidakDidukung) { playLedakanCadangan(); return; }
-      kuatkanAudioSfx(a, 2.2);
-      a.currentTime = 0;
-      try {
-        const pemutaran = a.play();
-        if (pemutaran && typeof pemutaran.catch === "function") {
-          pemutaran.catch((err) => {
-            console.warn('Suara "ledakan" gagal diputar, memakai suara cadangan:', err);
-            a._audioTidakDidukung = true;
+      // Ledakan WAV diputar lewat Web Audio seperti game over agar levelnya konsisten
+      // di Chrome dan browser dalam aplikasi seperti Instagram.
+      siapkanMusik();
+      siapkanLedakanBuffer().then((buffer) => {
+        if (buffer && audioCtx && audioCtx.state !== "closed") {
+          try {
+            const sumber = audioCtx.createBufferSource();
+            const gain = audioCtx.createGain();
+            sumber.buffer = buffer;
+            gain.gain.value = 1.2; // WAV sudah dinormalkan sebelumnya
+            sumber.connect(gain);
+            gain.connect(audioCtx.destination);
+            sumber.start(audioCtx.currentTime + 0.01);
+          } catch (err) {
+            console.warn('Ledakan Web Audio gagal, memakai pemutar cadangan:', err);
             playLedakanCadangan();
-          });
+          }
+        } else {
+          playLedakanCadangan();
         }
-      } catch (err) {
-        a._audioTidakDidukung = true;
-        playLedakanCadangan();
-      }
+      });
       return;
     }
     kuatkanAudioSfx(a, name === "makan" ? 1.3 : 1.35);
     a.currentTime = 0;
     a.play().catch((err) => console.error(`Suara "${name}" gagal diputar:`, err));
-    if (sfxDurasi[name]) {                       // potong di detik yang ditentukan
+    if (sfxDurasi[name]) {
       clearTimeout(a._stop);
       a._stop = setTimeout(() => a.pause(), sfxDurasi[name] * 1000);
     }
@@ -119,27 +123,12 @@
       }
     } catch (e) { suaraLedakan(); }
   }
-  // Buka kunci audio dari gestur pemain, terutama pada browser dalam aplikasi.
-  // Elemen OGG diputar senyap sekali saat gestur, supaya efek aslinya bisa dipakai kemudian.
+  // Buka kunci Web Audio dan muat suara ledakan dari gestur pemain.
+  // Ini juga memberi waktu buffer siap sebelum ledakan pertama terjadi.
   function bukaKunciAudioDariGestur() {
     if (!active) return;
     siapkanMusik();
-    const a = sfx.ledakan;
-    if (!a._audioTerbuka) {
-      kuatkanAudioSfx(a, 2.2);
-      const volumeAsli = a.volume;
-      a.volume = 0;
-      try {
-        const percobaan = a.play();
-        if (percobaan && typeof percobaan.then === "function") {
-          percobaan.then(() => {
-            a.pause(); a.currentTime = 0; a.volume = volumeAsli; a._audioTerbuka = true;
-          }).catch(() => { a.volume = volumeAsli; });
-        } else {
-          a.pause(); a.currentTime = 0; a.volume = volumeAsli; a._audioTerbuka = true;
-        }
-      } catch (e) { a.volume = volumeAsli; }
-    }
+    siapkanLedakanBuffer();
     if (audioCtx && audioCtx.state === "suspended") {
       audioCtx.resume().then(() => {
         if (active && state === "playing") perbaruiMusik();
@@ -225,6 +214,25 @@
   });
 
   let audioCtx = null, musikGain = null, musikFilter = null, ruisBuf = null;
+  let ledakanBufferPromise = null;
+
+  function siapkanLedakanBuffer() {
+    if (ledakanBufferPromise) return ledakanBufferPromise;
+    if (!audioCtx || typeof fetch !== "function") return Promise.resolve(null);
+    const url = new URL(SFX_DIR + "ledakan.wav", document.baseURI);
+    ledakanBufferPromise = fetch(url)
+      .then((respons) => {
+        if (!respons.ok) throw new Error(`HTTP ${respons.status}`);
+        return respons.arrayBuffer();
+      })
+      .then((data) => audioCtx.decodeAudioData(data))
+      .catch((err) => {
+        console.warn("WAV ledakan tidak bisa dimuat untuk Web Audio:", err);
+        ledakanBufferPromise = null;
+        return null;
+      });
+    return ledakanBufferPromise;
+  }
   let musikMati = false;
   try { musikMati = localStorage.getItem("meongMusikMati") === "1"; } catch (e) { /* abaikan */ }
 
