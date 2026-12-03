@@ -80,6 +80,10 @@ window.MeongGambar = function (S) {
     const a = tombolMenu();
     return { ...a, y: a.y + a.h + JARAK_TOMBOL, label: "Option" };
   };
+  const tombolExitMenu = () => {
+    const a = tombolOpsi();
+    return { ...a, y: a.y + a.h + JARAK_TOMBOL, label: "Exit" };
+  };
   let opsiBuka = false;                                       // true = layar Option sedang dibuka (hanya di menu)
   const OPSI = { x: W / 2 - 170, y: 190, w: 340, h: 270 };    // kotak layar Option
   const OPSI_BARIS = [                                        // baris pengaturan: nama tombol, tulisan, nilai sekarang
@@ -108,6 +112,7 @@ window.MeongGambar = function (S) {
     if (keadaan === "gameover" || keadaan === "menu") {
       const di = (a) => px >= a.x && px <= a.x + a.w && py >= a.y && py <= a.y + a.h;
       if (keadaan === "gameover" && di(tombolKeluar())) return "keluar";
+      if (keadaan === "menu" && di(tombolExitMenu())) return "exit";
       if (keadaan === "menu" && di(tombolOpsi())) return "opsi";
       return di(keadaan === "menu" ? tombolMenu() : tombolGameOver()) ? "ulang" : null;
     }
@@ -1040,6 +1045,10 @@ window.MeongGambar = function (S) {
       ao.sorot += ((tombolHover === "opsi" ? 1 : 0) - ao.sorot) * 0.25;
       ao.tekan += ((tombolTekan === "opsi" ? 1 : 0) - ao.tekan) * 0.45;
       drawTombol(tombolOpsi(), ao);
+      const ae = tombolAnim.exit || (tombolAnim.exit = { sorot: 0, tekan: 0 });
+      ae.sorot += ((tombolHover === "exit" ? 1 : 0) - ae.sorot) * 0.25;
+      ae.tekan += ((tombolTekan === "exit" ? 1 : 0) - ae.tekan) * 0.45;
+      drawTombol(tombolExitMenu(), ae);
     }
 
     if (state === "gameover") {

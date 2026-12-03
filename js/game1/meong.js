@@ -31,7 +31,10 @@
     ledakan:  new Audio(SFX_DIR + "ledakan.ogg"),
     gameover: new Audio(SFX_DIR + "gameover.wav"),
   };
-  sfx.makan.volume = 0.8; // 0 sampai 1
+  sfx.makan.volume = 1;
+  sfx.ledakan.volume = 1;
+  sfx.gameover.volume = 1;
+  const sfxMediaNodes = new WeakMap();
   const sfxDurasi = { makan: 0.4 }; // detik: suara "makan" hanya diputar sepanjang ini
 
   // tampilkan pesan di Console kalau suara gagal dimuat atau diputar
@@ -42,7 +45,7 @@
 
   // Suara game over 8-bit, dibuat dengan kode (tanpa file): tiga nada turun lalu meluncur ke nada rendah.
   // Kalau audio browser tidak tersedia, dipakai file gameover.wav seperti sebelumnya.
-  const GAMEOVER_VOLUME = 0.3;         // 0..1
+  const GAMEOVER_VOLUME = 0.48;        // volume bunyi game over buatan Web Audio
   function suaraGameOver() {
     if (typeof siapkanMusik === "function") siapkanMusik();     // pastikan audio sudah dibuat dan tidak tertidur
     if (!audioCtx) return false;
@@ -75,12 +78,68 @@
     if (name === "gameover" && suaraGameOver()) return;
     const a = sfx[name];
     if (!a) return;
+    // Pakai suara ledakan asli dulu; Web Audio hanya cadangan jika OGG gagal diputar.
+    if (name === "ledakan") {
+      if (a._audioTidakDidukung) { suaraLedakan(); return; }
+      kuatkanAudioSfx(a, 2.2);
+      a.currentTime = 0;
+      try {
+        const pemutaran = a.play();
+        if (pemutaran && typeof pemutaran.catch === "function") {
+          pemutaran.catch((err) => {
+            console.warn('Suara "ledakan" gagal diputar, memakai suara cadangan:', err);
+            a._audioTidakDidukung = true;
+            suaraLedakan();
+          });
+        }
+      } catch (err) {
+        a._audioTidakDidukung = true;
+        suaraLedakan();
+      }
+      return;
+    }
+    kuatkanAudioSfx(a, name === "makan" ? 1.3 : 1.35);
     a.currentTime = 0;
     a.play().catch((err) => console.error(`Suara "${name}" gagal diputar:`, err));
     if (sfxDurasi[name]) {                       // potong di detik yang ditentukan
       clearTimeout(a._stop);
       a._stop = setTimeout(() => a.pause(), sfxDurasi[name] * 1000);
     }
+  }
+
+  function suaraLedakan() {
+    if (typeof siapkanMusik === "function") siapkanMusik();
+    if (!audioCtx || !ruisBuf) return false;
+    try {
+      const t = audioCtx.currentTime + 0.01;
+      const sumber = audioCtx.createBufferSource();
+      const saring = audioCtx.createBiquadFilter();
+      const derau = audioCtx.createGain();
+      sumber.buffer = ruisBuf;
+      saring.type = "lowpass";
+      saring.frequency.setValueAtTime(1800, t);
+      saring.frequency.exponentialRampToValueAtTime(150, t + 0.24);
+      derau.gain.setValueAtTime(0.58, t);
+      derau.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+      sumber.connect(saring);
+      saring.connect(derau);
+      derau.connect(audioCtx.destination);
+      sumber.start(t, Math.random() * 0.4);
+      sumber.stop(t + 0.3);
+
+      const bass = audioCtx.createOscillator();
+      const volumeBass = audioCtx.createGain();
+      bass.type = "sine";
+      bass.frequency.setValueAtTime(110, t);
+      bass.frequency.exponentialRampToValueAtTime(38, t + 0.22);
+      volumeBass.gain.setValueAtTime(0.5, t);
+      volumeBass.gain.exponentialRampToValueAtTime(0.0001, t + 0.26);
+      bass.connect(volumeBass);
+      volumeBass.connect(audioCtx.destination);
+      bass.start(t);
+      bass.stop(t + 0.28);
+      return true;
+    } catch (e) { return false; }
   }
 
   // ---------- Musik latar (chiptune 8-bit, dibuat dengan kode, tanpa file) ----------
@@ -148,6 +207,27 @@
       }
       if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
     } catch (e) { audioCtx = null; /* tidak ada dukungan audio */ }
+  }
+
+  // Gain Web Audio dapat menguatkan efek yang file audionya sudah bervolume 1.
+  // Jika browser tidak mendukung rute ini, audio tetap diputar langsung seperti biasa.
+  function kuatkanAudioSfx(audio, pengali) {
+    try {
+      siapkanMusik();
+      if (!audioCtx) return false;
+      let rute = sfxMediaNodes.get(audio);
+      if (!rute) {
+        const sumber = audioCtx.createMediaElementSource(audio);
+        const gain = audioCtx.createGain();
+        sumber.connect(gain);
+        gain.connect(audioCtx.destination);
+        rute = { gain: gain };
+        sfxMediaNodes.set(audio, rute);
+      }
+      audio.volume = 1;
+      rute.gain.gain.setTargetAtTime(pengali, audioCtx.currentTime, 0.01);
+      return true;
+    } catch (e) { return false; }
   }
 
   // satu nada: muncul cepat lalu meluruh, bunyinya khas chiptune
@@ -231,7 +311,7 @@
     mulaiMusik();
     const now = audioCtx.currentTime;
     const jeda = state === "paused", meledak = state === "exploding";
-    const vol = musikMati ? 0 : MUSIK_VOLUME * (jeda ? 0.45 : meledak ? 0.3 : 1);
+    const vol = musikMati ? 0 : MUSIK_VOLUME * (jeda ? 0.45 : meledak ? 0.15 : 1);
     musikGain.gain.setTargetAtTime(vol, now, 0.1);
     musikFilter.frequency.setTargetAtTime(jeda ? 700 : 20000, now, 0.08);   // saat pause suaranya "teredam"
   }
@@ -325,6 +405,7 @@
     else if (tombol === "musik") toggleMusik();       // saklar Music di layar Option (sama dengan ikon suara)
     else if (tombol === "mode") G.ubahMode();         // saklar Dark Mode di layar Option
     else if (tombol === "keluar") goToMenu();
+    else if (tombol === "exit") window.location.href = new URL("../index.html", window.location.href).href;
     else if (tombol) startIfNeeded();
   }
 
