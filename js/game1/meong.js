@@ -7,6 +7,18 @@
 // Menu memakai Meong.open() dan Meong.close().
 
 (function () {
+  function perangkatSentuh() {
+    return (navigator.maxTouchPoints || 0) > 0 || "ontouchstart" in window;
+  }
+  function perbaruiKelasPerangkat() {
+    const akar = document.documentElement;
+    akar.classList.toggle("perangkat-sentuh", perangkatSentuh());
+    akar.classList.toggle("landscape", window.innerWidth > window.innerHeight);
+  }
+  perbaruiKelasPerangkat();
+  window.addEventListener("resize", perbaruiKelasPerangkat);
+  window.addEventListener("orientationchange", perbaruiKelasPerangkat);
+
   const canvas = document.getElementById("game");
   const ctx = canvas.getContext("2d");
   const pauseButton = document.getElementById("tombol-pause");
@@ -20,6 +32,7 @@
 
   // ---------- State ----------
   let player, items, score, lives, spawnTimer, speedBonus, state, highScore;
+  let nextBlindBoxScore = 50, rewardMessage = "", rewardTimer = 0, shakeFrames = 0;
   const keys = {};
 
   let active = false;   // true kalau game ini sedang ditampilkan
@@ -106,7 +119,10 @@
     }
     kuatkanAudioSfx(a, name === "makan" ? 1.3 : 1.35);
     a.currentTime = 0;
-    a.play().catch((err) => console.error(`Suara "${name}" gagal diputar:`, err));
+    const pemutaran = a.play();
+    if (pemutaran && typeof pemutaran.catch === "function") {
+      pemutaran.catch((err) => console.error(`Suara "${name}" gagal diputar:`, err));
+    }
     if (sfxDurasi[name]) {
       clearTimeout(a._stop);
       a._stop = setTimeout(() => a.pause(), sfxDurasi[name] * 1000);
@@ -130,10 +146,13 @@
     if (!active) return;
     siapkanMusik();
     siapkanLedakanBuffer();
-    if (audioCtx && audioCtx.state === "suspended") {
-      audioCtx.resume().then(() => {
-        if (active && state === "playing") perbaruiMusik();
-      }).catch(() => {});
+    if (audioCtx && audioCtx.state !== "running" && audioCtx.state !== "closed") {
+      const lanjut = audioCtx.resume();
+      if (lanjut && typeof lanjut.then === "function") {
+        lanjut.then(() => { if (active && state === "playing") perbaruiMusik(); }).catch(() => {});
+      } else if (active && state === "playing") {
+        perbaruiMusik();
+      }
     }
   }
 
@@ -226,7 +245,15 @@
         if (!respons.ok) throw new Error(`HTTP ${respons.status}`);
         return respons.arrayBuffer();
       })
-      .then((data) => audioCtx.decodeAudioData(data))
+      .then((data) => new Promise((resolve, reject) => {
+        let selesai = false;
+        const berhasil = (buffer) => { if (!selesai) { selesai = true; resolve(buffer); } };
+        const gagal = (err) => { if (!selesai) { selesai = true; reject(err); } };
+        try {
+          const hasil = audioCtx.decodeAudioData(data, berhasil, gagal);
+          if (hasil && typeof hasil.then === "function") hasil.then(berhasil, gagal);
+        } catch (err) { gagal(err); }
+      }))
       .catch((err) => {
         console.warn("WAV ledakan tidak bisa dimuat untuk Web Audio:", err);
         ledakanBufferPromise = null;
@@ -254,7 +281,10 @@
         const d = ruisBuf.getChannelData(0);
         for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
       }
-      if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+      if (audioCtx.state !== "running" && audioCtx.state !== "closed") {
+        const lanjut = audioCtx.resume();
+        if (lanjut && typeof lanjut.catch === "function") lanjut.catch(() => {});
+      }
     } catch (e) { audioCtx = null; /* tidak ada dukungan audio */ }
   }
 
@@ -386,8 +416,8 @@
   }, true);
   document.addEventListener("visibilitychange", () => {   // tab disembunyikan -> musik ikut berhenti
     if (!audioCtx) return;
-    if (document.hidden) audioCtx.suspend().catch(() => {});
-    else audioCtx.resume().catch(() => {});
+    const perubahan = document.hidden ? audioCtx.suspend() : audioCtx.resume();
+    if (perubahan && typeof perubahan.catch === "function") perubahan.catch(() => {});
   });
 
   highScore = Number(localStorage.getItem("highScoreBintang")) || 0;
@@ -404,6 +434,10 @@
     lives = 5;
     spawnTimer = 0;
     speedBonus = 0;
+    nextBlindBoxScore = 50;
+    rewardMessage = "";
+    rewardTimer = 0;
+    shakeFrames = 0;
     chewTimer = 0;
     explosion = null;
   }
@@ -426,17 +460,27 @@
     const lepas = (e) => {
       if (e) e.preventDefault();
       keys[arah] = false;
-      if (tombol.hasPointerCapture?.(e?.pointerId)) tombol.releasePointerCapture(e.pointerId);
+      if (e && typeof tombol.hasPointerCapture === "function" && tombol.hasPointerCapture(e.pointerId) &&
+          typeof tombol.releasePointerCapture === "function") tombol.releasePointerCapture(e.pointerId);
     };
-    tombol.addEventListener("pointerdown", (e) => {
+    const tekan = (e) => {
       e.preventDefault();
       siapkanMusik();
       keys[arah] = true;
-      tombol.setPointerCapture(e.pointerId);
-    });
-    tombol.addEventListener("pointerup", lepas);
-    tombol.addEventListener("pointercancel", lepas);
-    tombol.addEventListener("lostpointercapture", () => { keys[arah] = false; });
+      if (e.pointerId != null && typeof tombol.setPointerCapture === "function") {
+        try { tombol.setPointerCapture(e.pointerId); } catch (err) { /* capture tidak didukung */ }
+      }
+    };
+    if ("PointerEvent" in window) {
+      tombol.addEventListener("pointerdown", tekan);
+      tombol.addEventListener("pointerup", lepas);
+      tombol.addEventListener("pointercancel", lepas);
+      tombol.addEventListener("lostpointercapture", () => { keys[arah] = false; });
+    } else {
+      tombol.addEventListener("touchstart", tekan, { passive: false });
+      tombol.addEventListener("touchend", lepas, { passive: false });
+      tombol.addEventListener("touchcancel", lepas, { passive: false });
+    }
     tombol.addEventListener("contextmenu", (e) => e.preventDefault());
   });
   window.addEventListener("blur", () => {
@@ -481,7 +525,7 @@
     const x = ((clientX - rect.left) / rect.width) * W;
     player.x = x - player.w / 2;
   }
-  const modePanahLandscape = () => window.matchMedia("(orientation: landscape) and (pointer: coarse)").matches;
+  const modePanahLandscape = () => perangkatSentuh() && window.innerWidth > window.innerHeight;
   canvas.addEventListener("touchstart", (e) => {
     if (state === "paused") handlePauseClick(e.touches[0].clientX, e.touches[0].clientY);
     else if (state === "menu" || state === "gameover") klikDiTombol(e.touches[0]);
@@ -515,7 +559,7 @@
     else if (state === "paused") state = "playing";
   }
 
-  pauseButton?.addEventListener("click", (e) => {
+  if (pauseButton) pauseButton.addEventListener("click", (e) => {
     e.preventDefault();
     e.stopPropagation();
     togglePause();
@@ -524,8 +568,7 @@
 
   function perbaruiTombolPause() {
     if (!pauseButton) return;
-    const perangkatSentuh = window.matchMedia("(pointer: coarse)").matches;
-    const tampil = active && perangkatSentuh && state === "playing";
+    const tampil = active && perangkatSentuh() && state === "playing";
     pauseButton.hidden = !tampil;
     if (!tampil) return;
     const rect = canvas.getBoundingClientRect();
@@ -568,18 +611,52 @@
   // ---------- Logic ----------
   function spawnItem(type) {
     const isBomb = type === "bomb";
+    const isBlindBox = type === "blindbox";
     items.push({
       x: 20 + Math.random() * (W - 40),
       y: -20,
-      r: (isBomb ? 16 : 20) * SKALA_KUCING,
-      vy: 2.5 + Math.random() * 2 + speedBonus,
-      type: isBomb ? "bomb" : "star",
-      fruit: isBomb ? -1 : nextFood(),
+      r: (isBomb ? 16 : isBlindBox ? 17 : 20) * SKALA_KUCING,
+      vy: isBlindBox
+        ? 2.0 + speedBonus * 0.35
+        : isBomb
+          ? 1.7 + Math.random() * 0.65 + speedBonus
+          : 1.8 + Math.random() * 0.9 + speedBonus,
+      type: isBomb ? "bomb" : isBlindBox ? "blindbox" : "star",
+      fruit: type === "star" ? nextFood() : -1,
       angle: 0,
     });
   }
 
+  function addScore(amount) {
+    score += amount;
+    while (score >= nextBlindBoxScore) {
+      spawnItem("blindbox");
+      nextBlindBoxScore += 50;
+      rewardMessage = "BLIND BOX MUNCUL!";
+      rewardTimer = 150;
+    }
+  }
+
+  function triggerShake() {
+    shakeFrames = 22;
+    try {
+      if (navigator.vibrate) navigator.vibrate([90, 45, 110]);
+    } catch (e) { /* getaran tidak tersedia di semua browser */ }
+  }
+
+  function kenaBom() {
+    triggerShake();
+    if (lives <= 1) {
+      lives = 0;
+      startExplosion();
+    } else {
+      lives--;
+    }
+  }
+
   function update() {
+    if (shakeFrames > 0) shakeFrames--;
+    if (rewardTimer > 0) rewardTimer--;
     if (state === "exploding") {
       explosion.t++;
       if (explosion.t > EXPLOSION_FRAMES) endGame();
@@ -593,16 +670,18 @@
     if (keys["arrowright"] || keys["d"]) player.x += player.speed;
     player.x = Math.max(0, Math.min(W - player.w, player.x));
 
-    // munculkan item (makin lama makin cepat)
+    // Kecepatan makanan dan bom naik sedikit setiap 100 skor.
+    speedBonus = Math.min(3, Math.floor(score / 100) * 0.4);
+
+    // Makanan lebih sering muncul; peluang bom dan irama spawn naik pelan seiring skor.
     spawnTimer--;
     if (spawnTimer <= 0) {
-      const starChance = Math.min(1, 0.72 + score * 0.006);
-      const bombChance = Math.min(0.6, 0.28 + score * 0.006);
+      const starChance = Math.min(0.95, 0.78 + score * 0.0006);
+      const bombChance = Math.min(0.28, 0.12 + Math.floor(score / 25) * 0.016);
       if (Math.random() < starChance) spawnItem("star");
       if (Math.random() < bombChance) spawnItem("bomb");
-      spawnTimer = Math.max(18, 50 - score * 0.6);
+      spawnTimer = Math.max(30, 50 - Math.floor(score / 50) * 4);
     }
-    speedBonus = Math.min(4, score * 0.04);
 
     // update item
     for (let i = items.length - 1; i >= 0; i--) {
@@ -620,15 +699,29 @@
       if (hit) {
         chewTimer = 12; // ~0,2 detik
         if (it.type === "star") {
-          score++;
+          addScore(1);
           playSfx("makan");
+        } else if (it.type === "bomb") {
+          kenaBom();
         } else {
-          if (lives <= 1) {
-            lives = 0;
-            startExplosion();
+          const hadiah = Math.floor(Math.random() * 3);
+          if (hadiah === 0) {
+            rewardMessage = "BLIND BOX: BOM! -1 HEART";
+            kenaBom();
+          } else if (hadiah === 1) {
+            if (lives < 5) {
+              lives++;
+              rewardMessage = "BLIND BOX: +1 HEART!";
+            } else {
+              addScore(10);
+              rewardMessage = "HEART FULL: +10 SCORE!";
+            }
           } else {
-            lives--;
+            const bonus = [5, 10, 15, 20, 25, 30][Math.floor(Math.random() * 6)];
+            addScore(bonus);
+            rewardMessage = "BLIND BOX: +" + bonus + " SCORE!";
           }
+          rewardTimer = 150;
         }
         items.splice(i, 1);
         continue;
@@ -676,6 +769,8 @@
     get highScore() { return highScore; }, get lives() { return lives; },
     get items() { return items; },         get player() { return player; },
     get chewTimer() { return chewTimer; }, get explosion() { return explosion; },
+    get rewardMessage() { return rewardMessage; }, get rewardTimer() { return rewardTimer; },
+    get shakeAmount() { return shakeFrames > 0 ? Math.min(9, shakeFrames * 0.55) : 0; },
     get musikMati() { return musikMati; },
     skalaKucing: SKALA_KUCING,
   };

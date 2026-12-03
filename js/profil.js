@@ -65,8 +65,8 @@ document.addEventListener("click", (event) => {
   if (!tautanGame || !bagianGame) return;
   event.preventDefault();
   history.replaceState(history.state, "", tautanGame.getAttribute("href"));
-  bagianGame.scrollIntoView({
-    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
-    block: "start",
-  });
+  const perilakuGulir = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ? "auto" : "smooth";
+  try { bagianGame.scrollIntoView({ behavior: perilakuGulir, block: "start" }); }
+  catch (e) { bagianGame.scrollIntoView(true); }
 });

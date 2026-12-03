@@ -2,6 +2,25 @@
 // Dimuat sebelum meong.js. Warna dan ukuran gambar tidak ditulis di sini: dibaca dari
 // variabel CSS di meong.css (diawali --m-). Mau ganti warna/ukuran? Ubah di meong.css.
 // Daftar nama file gambar (makanan, kucing, bom, ledakan) ada di file ini.
+// Fallback untuk browser lama yang belum menyediakan CanvasRenderingContext2D.roundRect().
+(function () {
+  const proto = window.CanvasRenderingContext2D && window.CanvasRenderingContext2D.prototype;
+  if (!proto || proto.roundRect) return;
+  proto.roundRect = function (x, y, w, h, radius) {
+    const r = Math.min(Math.max(0, Number(radius) || 0), Math.abs(w) / 2, Math.abs(h) / 2);
+    this.moveTo(x + r, y);
+    this.lineTo(x + w - r, y);
+    this.quadraticCurveTo(x + w, y, x + w, y + r);
+    this.lineTo(x + w, y + h - r);
+    this.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    this.lineTo(x + r, y + h);
+    this.quadraticCurveTo(x, y + h, x, y + h - r);
+    this.lineTo(x, y + r);
+    this.quadraticCurveTo(x, y, x + r, y);
+    this.closePath();
+  };
+})();
+
 window.MeongGambar = function (S) {
   const canvas = S.canvas, ctx = S.ctx, W = S.W, H = S.H;
   const pauseButtons = S.pauseButtons, EXPLOSION_FRAMES = S.EXPLOSION_FRAMES;
@@ -175,6 +194,22 @@ window.MeongGambar = function (S) {
   // ---------- Gambar ----------
   const imgBom = new Image();
   imgBom.src = "../js/gambar/duarr/bom.png";
+
+  function drawBlindBox(x, y, r) {
+    const s = r * 1.55;
+    ctx.save();
+    ctx.translate(Math.round(x), Math.round(y));
+    ctx.rotate(Math.sin(performance.now() / 180 + x) * 0.06);
+    ctx.fillStyle = "#563568"; ctx.fillRect(-s / 2 - 2, -s / 2 - 2, s + 4, s + 4);
+    ctx.fillStyle = "#bd77e8"; ctx.fillRect(-s / 2, -s / 2, s, s);
+    ctx.fillStyle = "#8f4fca"; ctx.fillRect(-s / 2, 2, s, s / 2 - 2);
+    ctx.fillStyle = "#ffd66b"; ctx.fillRect(-s / 2, -s / 2 + 3, s, 4); ctx.fillRect(-3, -s / 2, 6, s);
+    ctx.fillStyle = "#fff1a8"; ctx.fillRect(-s / 2 + 4, -s / 2 + 6, 3, 3);
+    ctx.fillStyle = "#fff"; ctx.font = "bold 17px monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("?", 0, 4);
+    ctx.fillStyle = "#ffe987"; ctx.fillRect(-s / 2 - 7, -s / 2 - 7, 4, 4); ctx.fillRect(s / 2 + 3, s / 2 + 3, 4, 4);
+    ctx.restore();
+  }
 
   function drawBomb(x, y, r) {
     if (!imgBom.complete || imgBom.naturalWidth === 0) return;
@@ -512,6 +547,47 @@ window.MeongGambar = function (S) {
       ctx.drawImage(imgBulan, Math.round(BULAN.x), Math.round(BULAN.y + naik), w, h);
       ctx.restore();
     }
+  }
+
+  const musimDingin = (new Date().getMonth() === 11 || new Date().getMonth() === 0);
+  const salju = [];
+  for (let i = 0; i < 34; i++) salju.push({ x: Math.random() * W, y: Math.random() * H,
+    ukuran: Math.random() < 0.7 ? 2 : 3, laju: 20 + Math.random() * 42, goyang: Math.random() * 6.28 });
+  const kembangApi = [];
+  let kembangApiBerikutnya = 2.5, musimTerakhir = performance.now();
+
+  function drawEfekMusimDingin() {
+    if (!musimDingin) return;
+    const now = performance.now(), dt = Math.min(0.08, (now - musimTerakhir) / 1000);
+    musimTerakhir = now;
+    if (state !== "paused") {
+      for (const f of salju) {
+        f.y += f.laju * dt; f.x += Math.sin(lautWaktu * 1.4 + f.goyang) * 11 * dt;
+        if (f.y > H + 4) { f.y = -4; f.x = Math.random() * W; }
+        if (f.x < -3) f.x = W + 3; if (f.x > W + 3) f.x = -3;
+      }
+      kembangApiBerikutnya -= dt;
+      if (kembangApiBerikutnya <= 0) {
+        const warna = ["#ffd66b", "#ff8bbd", "#91e8ff", "#d7a5ff"];
+        const x = 35 + Math.random() * (W - 70), y = 55 + Math.random() * 170;
+        for (let i = 0; i < 18; i++) {
+          const a = i * Math.PI * 2 / 18, laju = 35 + Math.random() * 55;
+          kembangApi.push({ x, y, vx: Math.cos(a) * laju, vy: Math.sin(a) * laju, umur: 0,
+            hidup: 0.65 + Math.random() * 0.45, warna: warna[Math.floor(Math.random() * warna.length)] });
+        }
+        kembangApiBerikutnya = 3.5 + Math.random() * 3.5;
+      }
+      for (const p of kembangApi) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 20 * dt; p.umur += dt; }
+      for (let i = kembangApi.length - 1; i >= 0; i--) if (kembangApi[i].umur >= kembangApi[i].hidup) kembangApi.splice(i, 1);
+    }
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, LANGIT_BATAS); ctx.clip();
+    for (const p of kembangApi) {
+      ctx.globalAlpha = Math.max(0, 1 - p.umur / p.hidup); ctx.fillStyle = p.warna;
+      ctx.fillRect(Math.round(p.x / 3) * 3, Math.round(p.y / 3) * 3, 3, 3);
+    }
+    ctx.restore(); ctx.globalAlpha = 0.82; ctx.fillStyle = "#f5fbff";
+    for (const f of salju) ctx.fillRect(Math.round(f.x), Math.round(f.y), f.ukuran, f.ukuran);
+    ctx.globalAlpha = 1;
   }
 
   function drawBintangJatuh() {
@@ -870,7 +946,7 @@ window.MeongGambar = function (S) {
       cy: efek.gelombang ? Math.sin(t * 6 + i * 0.5) * efek.gelombang : 0,
     }));
 
-    const jb = efek.bayanganJarak ?? px / 8;           // jarak bayangan
+    const jb = efek.bayanganJarak != null ? efek.bayanganJarak : px / 8;           // jarak bayangan
     const dy = efek.turun || 0;                        // huruf turun, bayangan tetap di tempat
 
     // 1) bayangan
@@ -986,7 +1062,9 @@ window.MeongGambar = function (S) {
       a.sorot += ((tombolHover === r.nama ? 1 : 0) - a.sorot) * 0.25;
       a.tekan += ((tombolTekan === r.nama ? 1 : 0) - a.tekan) * 0.45;
       const hidup = r.nilai();
-      a.geser = (a.geser ?? (hidup ? 1 : 0)) + ((hidup ? 1 : 0) - (a.geser ?? 0)) * 0.35;
+      const geserSaatIni = a.geser != null ? a.geser : 0;
+      const geserAwal = a.geser != null ? a.geser : (hidup ? 1 : 0);
+      a.geser = geserAwal + ((hidup ? 1 : 0) - geserSaatIni) * 0.35;
       ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 10);
       ctx.fillStyle = `rgba(255,200,120,${0.10 + 0.10 * a.sorot})`; ctx.fill();   // baris: cokelat muda transparan
       drawText(r.label, b.x + 16, b.y + b.h / 2 + 6, 16, C.teks, "left", null, { bayangan: "#0006" });
@@ -1000,6 +1078,8 @@ window.MeongGambar = function (S) {
 
   function draw() {
     ctx.clearRect(0, 0, W, H);
+    const shake = S.shakeAmount;
+    if (shake > 0 && state !== "paused") { ctx.save(); ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake); }
     if (gelap) drawLangitMalam(); else drawMatahari();      // malam: langit, bintang, bulan; siang: matahari
     drawAwan();                                             // awan bergerak ke kiri di atas latar
     if (gelap) drawBintangJatuh();
@@ -1008,11 +1088,13 @@ window.MeongGambar = function (S) {
     drawTanaman();                                          // bunga, rumput, semak di daratan
     if (gelap) drawGelapDarat();                            // malam: laut dan daratan digelapkan
     drawBurung();                                           // burung melintas di langit
+    if (gelap) drawEfekMusimDingin();                       // salju dan kembang api hanya malam Desember/Januari
     if (score !== skorLama) { skorLama = score; pop = 1; }  // skor berubah -> membesar sebentar
     pop *= 0.88;
 
     items.forEach((it) => {
       if (it.type === "star") drawFood(it.x, it.y, it.fruit);
+      else if (it.type === "blindbox") drawBlindBox(it.x, it.y, it.r);
       else drawBomb(it.x, it.y, it.r);
     });
     if (state === "exploding") drawExplosion();
@@ -1025,6 +1107,16 @@ window.MeongGambar = function (S) {
       drawText(`Highest Score: ${highScore}`, 16, 58, 16, C.hijau, "left", C.garisTeks,
         { bayangan: "#0006" });
       drawLives();
+    }
+    if (S.rewardTimer > 0 && S.rewardMessage) {
+      const teks = S.rewardMessage;
+      ctx.save(); ctx.font = "bold 15px " + FONT;
+      const lebar = Math.min(W - 28, Math.max(190, ctx.measureText(teks).width + 28));
+      ctx.fillStyle = "rgba(42, 24, 62, 0.92)";
+      ctx.beginPath(); ctx.roundRect(W / 2 - lebar / 2, 72, lebar, 34, 8); ctx.fill();
+      ctx.strokeStyle = "#ffd66b"; ctx.lineWidth = 2; ctx.stroke();
+      drawText(teks, W / 2, 95, 15, "#fff4c7", "center", "#563568");
+      ctx.restore();
     }
 
     if (state !== "menu") opsiBuka = false;                   // keluar dari menu -> layar Option tertutup
@@ -1091,6 +1183,7 @@ window.MeongGambar = function (S) {
     const kursor = state === "playing" ? "none" : (tombolHover ? "pointer" : "default");
     canvas.style.cursor = kursor;
     document.documentElement.style.cursor = kursor; // ikut hilang di luar kotak game
+    if (shake > 0 && state !== "paused") ctx.restore();
   }
 
   return {
