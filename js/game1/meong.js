@@ -454,7 +454,7 @@
     else if (tombol === "musik") toggleMusik();       // saklar Music di layar Option (sama dengan ikon suara)
     else if (tombol === "mode") G.ubahMode();         // saklar Dark Mode di layar Option
     else if (tombol === "keluar") goToMenu();
-    else if (tombol === "exit") window.location.replace(new URL("../index.html", window.location.href).href);
+    else if (tombol === "exit") window.location.replace(new URL("../", window.location.href).href);
     else if (tombol) startIfNeeded();
   }
 
