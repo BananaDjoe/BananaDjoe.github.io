@@ -121,7 +121,7 @@ h3 { margin-bottom: 10px; font-size: 2rem; letter-spacing: -.04em; }
 .hero-copy > .intro { animation: rise-in .7s .16s both; }
 .hero-copy > .personal-note { animation: rise-in .7s .22s both; }
 .hero-copy > .button { animation: rise-in .7s .3s both; }
-.hero-art { animation: rise-in .8s .12s both; }
+.hero-art { animation: card-forward .85s .12s cubic-bezier(.2,.8,.25,1) both; transform-origin: center; }
 .status-dot { animation: dot-pulse 2.2s ease-in-out infinite; }
 .orbit { animation: orbit-drift 26s linear infinite; }
 .orbit-two { animation: orbit-drift-reverse 34s linear infinite; }
@@ -180,4 +180,8 @@ h2::after { transform-origin: left center; animation: underline-in .75s ease-out
   .games .game-info > p.scroll-reveal { transition-delay: .30s; }
   .games .game-info .button.scroll-reveal { transition-delay: .40s; }
   .games .coming-soon.scroll-reveal { transition-delay: .48s; }
+}
+@keyframes card-forward {
+  from { opacity: 0; transform: perspective(900px) translateZ(-140px) scale(.8) rotateY(-7deg); }
+  to { opacity: 1; transform: perspective(900px) translateZ(0) scale(1) rotateY(0); }
 }
