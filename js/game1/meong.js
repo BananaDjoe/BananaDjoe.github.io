@@ -29,6 +29,7 @@
   const sfx = {
     makan:    new Audio(SFX_DIR + "makan.wav"),
     ledakan:  new Audio(SFX_DIR + "ledakan.ogg"),
+    ledakanCadangan: new Audio(SFX_DIR + "ledakan.wav"),
     gameover: new Audio(SFX_DIR + "gameover.wav"),
   };
   sfx.makan.volume = 1;
@@ -80,7 +81,7 @@
     if (!a) return;
     // Pakai suara ledakan asli dulu; Web Audio hanya cadangan jika OGG gagal diputar.
     if (name === "ledakan") {
-      if (a._audioTidakDidukung) { suaraLedakan(); return; }
+      if (a._audioTidakDidukung) { playLedakanCadangan(); return; }
       kuatkanAudioSfx(a, 2.2);
       a.currentTime = 0;
       try {
@@ -89,12 +90,12 @@
           pemutaran.catch((err) => {
             console.warn('Suara "ledakan" gagal diputar, memakai suara cadangan:', err);
             a._audioTidakDidukung = true;
-            suaraLedakan();
+            playLedakanCadangan();
           });
         }
       } catch (err) {
         a._audioTidakDidukung = true;
-        suaraLedakan();
+        playLedakanCadangan();
       }
       return;
     }
@@ -104,6 +105,45 @@
     if (sfxDurasi[name]) {                       // potong di detik yang ditentukan
       clearTimeout(a._stop);
       a._stop = setTimeout(() => a.pause(), sfxDurasi[name] * 1000);
+    }
+  }
+
+  function playLedakanCadangan() {
+    const audio = sfx.ledakanCadangan;
+    audio.currentTime = 0;
+    kuatkanAudioSfx(audio, 1.2); // WAV dinormalkan; pengali ini menyamai gain OGG 2.2x
+    try {
+      const pemutaran = audio.play();
+      if (pemutaran && typeof pemutaran.catch === "function") {
+        pemutaran.catch(() => suaraLedakan());
+      }
+    } catch (e) { suaraLedakan(); }
+  }
+  // Buka kunci audio dari gestur pemain, terutama pada browser dalam aplikasi.
+  // Elemen OGG diputar senyap sekali saat gestur, supaya efek aslinya bisa dipakai kemudian.
+  function bukaKunciAudioDariGestur() {
+    if (!active) return;
+    siapkanMusik();
+    const a = sfx.ledakan;
+    if (!a._audioTerbuka) {
+      kuatkanAudioSfx(a, 2.2);
+      const volumeAsli = a.volume;
+      a.volume = 0;
+      try {
+        const percobaan = a.play();
+        if (percobaan && typeof percobaan.then === "function") {
+          percobaan.then(() => {
+            a.pause(); a.currentTime = 0; a.volume = volumeAsli; a._audioTerbuka = true;
+          }).catch(() => { a.volume = volumeAsli; });
+        } else {
+          a.pause(); a.currentTime = 0; a.volume = volumeAsli; a._audioTerbuka = true;
+        }
+      } catch (e) { a.volume = volumeAsli; }
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume().then(() => {
+        if (active && state === "playing") perbaruiMusik();
+      }).catch(() => {});
     }
   }
 
@@ -327,7 +367,7 @@
   // Jadi musik dicoba dari awal, dan dicoba lagi di setiap interaksi sampai browser mengizinkan.
   // (mouse "pointerdown" belum dihitung sebagai interaksi oleh Chrome, makanya dicoba di beberapa event)
   for (const ev of ["pointerdown", "mousedown", "pointerup", "mouseup", "click", "touchend"]) {
-    window.addEventListener(ev, () => { if (active) siapkanMusik(); }, true);
+    window.addEventListener(ev, bukaKunciAudioDariGestur, true);
   }
   window.addEventListener("keydown", (e) => {
     if (!active) return;
@@ -444,6 +484,8 @@
     } else if (state === "paused") {
       state = "playing";
     }
+    bukaKunciAudioDariGestur();
+    if (audioCtx && audioCtx.state === "running") perbaruiMusik();
   }
 
   function togglePause() {
