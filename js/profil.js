@@ -57,3 +57,16 @@
     }
   });
 })();
+
+// Tautan ke bagian Game tetap menggulir, tetapi tidak menambah langkah Back.
+document.addEventListener("click", (event) => {
+  const tautanGame = event.target.closest('a[href="#game"]');
+  const bagianGame = document.getElementById("game");
+  if (!tautanGame || !bagianGame) return;
+  event.preventDefault();
+  history.replaceState(history.state, "", tautanGame.getAttribute("href"));
+  bagianGame.scrollIntoView({
+    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    block: "start",
+  });
+});
