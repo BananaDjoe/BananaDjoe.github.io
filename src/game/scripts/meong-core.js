@@ -32,7 +32,8 @@
 
   // ---------- State ----------
   let player, items, score, lives, spawnTimer, speedBonus, state, highScore;
-  let nextBlindBoxScore = 100, shakeFrames = 0;
+  function jarakBlindBoxBerikutnya() { return 50 + Math.floor(Math.random() * 51); }
+  let nextBlindBoxScore = jarakBlindBoxBerikutnya(), shakeFrames = 0;
   let lifeHitFrames = 0, lostLifeIndex = 0, lifeGainFrames = 0, gainedLifeIndex = -1;
   let gacha = null, rewardFireworkFrames = 0;
   const keys = {};
@@ -483,7 +484,7 @@
     lives = 5;
     spawnTimer = 0;
     speedBonus = 0;
-    nextBlindBoxScore = 100;
+    nextBlindBoxScore = jarakBlindBoxBerikutnya();
     shakeFrames = 0;
     lifeHitFrames = 0;
     lostLifeIndex = 0;
@@ -691,7 +692,7 @@
     score += amount;
     while (score >= nextBlindBoxScore) {
       spawnItem("blindbox");
-      nextBlindBoxScore += 100;
+      nextBlindBoxScore += jarakBlindBoxBerikutnya();
     }
   }
 
