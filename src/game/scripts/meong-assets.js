@@ -193,11 +193,11 @@ window.MeongGambar = function (S) {
 
   // ---------- Gambar ----------
   const imgBom = new Image();
-  imgBom.src = "../js/gambar/duarr/bom.png";
+  imgBom.src = "../../../public/game-assets/sprites/duarr/bom.png";
 
   const imgHadiah = [1, 2].map((nomor) => {
     const img = new Image();
-    img.src = "../js/gambar/hadiah/hadiah-" + nomor + ".png";
+    img.src = "../../../public/game-assets/sprites/hadiah/hadiah-" + nomor + ".png";
     return img;
   });
 
@@ -457,7 +457,7 @@ window.MeongGambar = function (S) {
   // bentuk awan, latar transparan). Awan bergeser terus ke kiri; setelah keluar layar, ia muncul lagi dari kanan
   // dengan bentuk yang diacak (dan kadang dibalik kiri-kanan), jadi langit tidak terlihat berulang.
   const imgAwan = new Image();
-  imgAwan.src = "../js/gambar/background/awan.png";
+  imgAwan.src = "../../../public/game-assets/sprites/background/awan.png";
 
   // Kotak tiap bentuk awan di dalam awan.png (x, y, lebar, tinggi dalam piksel file; 1 piksel awan = 8 piksel file).
   // Kalau awan.png diganti, sesuaikan daftar ini.
@@ -606,7 +606,7 @@ window.MeongGambar = function (S) {
   // ---------- Matahari ----------
   // Digambar di belakang awan (awan lewat di depannya), dengan cahaya berdenyut pelan dan naik turun sedikit.
   // Gambar: matahari.png (taruh di folder yang sama dengan background.jpg dan awan.png).
-  const imgMatahari = new Image(); imgMatahari.src = "../js/gambar/background/matahari.png";
+  const imgMatahari = new Image(); imgMatahari.src = "../../../public/game-assets/sprites/background/matahari.png";
   const MATAHARI = { x: W - 118, y: 40, skala: 5 };   // posisi sama dengan bulan di mode gelap   // x, y = pojok kiri atas; skala = ukuran 1 piksel gambar
 
   function drawMatahari() {
@@ -637,7 +637,7 @@ window.MeongGambar = function (S) {
     const i = f < 0.5 ? 0 : 1, k = f < 0.5 ? f / 0.5 : (f - 0.5) / 0.5, p = WARNA_LANGIT[i], q = WARNA_LANGIT[i + 1];
     return `rgb(${[0, 1, 2].map((n) => Math.round(p[n] + (q[n] - p[n]) * k)).join(",")})`;
   };
-  const imgBulan = new Image(); imgBulan.src = "../js/gambar/background/bulan.png";
+  const imgBulan = new Image(); imgBulan.src = "../../../public/game-assets/sprites/background/bulan.png";
   const BULAN = { x: W - 118, y: 46, lebar: 84 };              // pojok kiri atas dan lebar bulan
   const bintang = (function () {
     let seed = 7919;                                          // pengacak tetap supaya letak bintang tidak berubah-ubah
@@ -880,7 +880,7 @@ window.MeongGambar = function (S) {
   const imgRumput = new Image();
   (function () {
     const m = /url\(["']?(.*?)["']?\)/.exec(getComputedStyle(canvas).backgroundImage || "");
-    imgRumput.src = m ? m[1] : "../js/gambar/background/background.jpg";
+    imgRumput.src = m ? m[1] : "../../../public/game-assets/sprites/background/background.jpg";
   })();
   const RUMPUT_Y1 = 430, RUMPUT_Y2 = 484;     // pita rumput yang bergoyang (satuan kanvas)
   const RUMPUT_AMPLITUDO = 3.2;               // geseran terbesar di ujung rumput (satuan kanvas)
@@ -995,7 +995,7 @@ window.MeongGambar = function (S) {
 
   const foodImgs = FOOD_FILES.map((name) => {
     const img = new Image();
-    img.src = `../js/gambar/makanan/${name}.png`;
+    img.src = `../../../public/game-assets/sprites/makanan/${name}.png`;
     return img;
   });
 
@@ -1011,7 +1011,7 @@ window.MeongGambar = function (S) {
 
   // ---------- Ledakan ----------
   const imgLedakan = new Image();
-  imgLedakan.src = "../js/gambar/duarr/ledakan.png";
+  imgLedakan.src = "../../../public/game-assets/sprites/duarr/ledakan.png";
 
   function drawExplosion() {
     if (!explosion || !imgLedakan.complete || imgLedakan.naturalWidth === 0) return;
@@ -1031,14 +1031,14 @@ window.MeongGambar = function (S) {
   // Area tabrakan tetap pakai player.x, player.y, player.w, player.h
   // (diatur di resetGame), jadi gambar bebas, hitbox tidak ikut berubah.
   const imgMangap = new Image();
-  imgMangap.src = "../js/gambar/meong/kucing-mangap.png";
+  imgMangap.src = "../../../public/game-assets/sprites/meong/kucing-mangap.png";
   const imgKunyah = new Image();
-  imgKunyah.src = "../js/gambar/meong/kucing-kunyah.png";
+  imgKunyah.src = "../../../public/game-assets/sprites/meong/kucing-kunyah.png";
   const imgKetawa = new Image();
-  imgKetawa.src = "../js/gambar/meong/kucing-ketawa.png";
+  imgKetawa.src = "../../../public/game-assets/sprites/meong/kucing-ketawa.png";
   const imgMenuKucing = [1, 2, 3].map((n) => {
     const img = new Image();
-    img.src = `../js/gambar/meong/kucing-menu-${n}.png`;
+    img.src = `../../../public/game-assets/sprites/meong/kucing-menu-${n}.png`;
     return img;
   });
 

@@ -13,7 +13,7 @@ canvas{
   width:min(100%,calc((100vh - 24px) * .75));
   width:min(100%,calc((100dvh - 24px) * .75));
   height:auto;aspect-ratio:3/4;
-  background:url('../js/gambar/background/background.jpg') center bottom / cover no-repeat,linear-gradient(#1e3a8a,#1e40af);
+  background:url('../../../public/game-assets/sprites/background/background.jpg') center bottom / cover no-repeat,linear-gradient(#1e3a8a,#1e40af);
   border:4px solid #60a5fa;border-radius:12px;
 }
 

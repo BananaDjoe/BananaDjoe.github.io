@@ -1,0 +1,6 @@
+public/game-assets/
+public/web-assets/
+*.png
+*.jpg
+*.wav
+*.ogg

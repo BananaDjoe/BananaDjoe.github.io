@@ -36,12 +36,15 @@
   let lifeHitFrames = 0, lostLifeIndex = 0, lifeGainFrames = 0, gainedLifeIndex = -1;
   let gacha = null, rewardFireworkFrames = 0;
   const keys = {};
+  function clearMovementInput() {
+    keys.arrowleft = keys.arrowright = keys.a = keys.d = false;
+  }
 
   let active = false;   // true kalau game ini sedang ditampilkan
   let looping = false;  // true kalau loop animasi sedang jalan
 
   // ---------- Suara ----------
-  const SFX_DIR = "../js/suara/";
+  const SFX_DIR = "../../../public/game-assets/audio/";
   const sfx = {
     makan:    new Audio(SFX_DIR + "makan.wav"),
     ledakan:  new Audio(SFX_DIR + "ledakan.ogg"),
@@ -498,7 +501,7 @@
   // ---------- Input ----------
   window.addEventListener("keydown", (e) => {
     if (!active) return;
-    keys[e.key.toLowerCase()] = true;
+    if (state === "playing") keys[e.key.toLowerCase()] = true;
     if ((e.key === " " || e.key === "Enter") && !G.opsiBuka) startIfNeeded();
     if (e.key === "Escape") { if (G.opsiBuka) G.tutupOpsi(); else togglePause(); }
   });
@@ -516,7 +519,7 @@
     const tekan = (e) => {
       e.preventDefault();
       siapkanMusik();
-      keys[arah] = true;
+      keys[arah] = state === "playing";
       if (e.pointerId != null && typeof tombol.setPointerCapture === "function") {
         try { tombol.setPointerCapture(e.pointerId); } catch (err) { /* capture tidak didukung */ }
       }
@@ -533,15 +536,12 @@
     }
     tombol.addEventListener("contextmenu", (e) => e.preventDefault());
   });
-  window.addEventListener("blur", () => {
-    keys.arrowleft = false;
-    keys.arrowright = false;
-  });
+  window.addEventListener("blur", clearMovementInput);
 
   // Di menu dan game over, game hanya jalan kalau yang diklik / disentuh adalah tombolnya
   // (posisi tombol dihitung di meong-gambar.js). Spasi / Enter di keyboard tetap bisa dipakai.
   function keluarKeBeranda() {
-    const beranda = new URL("../", window.location.href).href;
+    const beranda = new URL("../../web/pages/index.html", window.location.href).href;
     try { sessionStorage.setItem("meongExitBackSkip", `landing:${Date.now()}`); } catch (e) {}
     try {
       const halamanSebelumnya = document.referrer ? new URL(document.referrer) : null;
@@ -576,16 +576,21 @@
     player.x = x - player.w / 2;
   }
   const modePanahLandscape = () => perangkatSentuh() && window.innerWidth > window.innerHeight;
+  let touchCanMovePlayer = false;
   canvas.addEventListener("touchstart", (e) => {
+    const wasPlaying = state === "playing";
+    touchCanMovePlayer = wasPlaying;
     if (state === "paused") handlePauseClick(e.touches[0].clientX, e.touches[0].clientY);
     else if (state === "menu" || state === "gameover") klikDiTombol(e.touches[0]);
-    if (!modePanahLandscape()) movePlayerTo(e.touches[0].clientX);
+    if (wasPlaying && !modePanahLandscape()) movePlayerTo(e.touches[0].clientX);
     e.preventDefault();
   }, { passive: false });
   canvas.addEventListener("touchmove", (e) => {
-    if (!modePanahLandscape()) movePlayerTo(e.touches[0].clientX);
+    if (touchCanMovePlayer && state === "playing" && !modePanahLandscape()) movePlayerTo(e.touches[0].clientX);
     e.preventDefault();
   }, { passive: false });
+  canvas.addEventListener("touchend", () => { touchCanMovePlayer = false; });
+  canvas.addEventListener("touchcancel", () => { touchCanMovePlayer = false; });
   // Gerak dengan kursor hanya untuk mouse sungguhan; sentuhan tidak boleh menjadi mousemove sintetis.
   window.addEventListener("pointermove", (e) => {
     if (e.pointerType === "mouse" && active && state === "playing" && !modePanahLandscape()) {
@@ -605,8 +610,13 @@
   }
 
   function togglePause() {
-    if (state === "playing") state = "paused";
-    else if (state === "paused") state = "playing";
+    if (state === "playing") {
+      clearMovementInput();
+      state = "paused";
+    } else if (state === "paused") {
+      clearMovementInput();
+      state = "playing";
+    }
   }
 
   if (pauseButton) pauseButton.addEventListener("click", (e) => {
@@ -719,6 +729,7 @@
       bonus: type === "food" ? [5, 10, 15, 20, 25, 30][Math.floor(Math.random() * 6)] : 0,
       fruit: nextFood(), applied: false, afterState: "playing",
     };
+    clearMovementInput();
     siapkanMusik();
     suaraGachaMulai();
     state = "gacha";
