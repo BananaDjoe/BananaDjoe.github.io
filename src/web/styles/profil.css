@@ -185,3 +185,107 @@ h2::after { transform-origin: left center; animation: underline-in .75s ease-out
   from { opacity: 0; transform: perspective(900px) translateZ(-140px) scale(.8) rotateY(-7deg); }
   to { opacity: 1; transform: perspective(900px) translateZ(0) scale(1) rotateY(0); }
 }
+
+/* Aksen kontras terinspirasi referensi Reels: biru tetap dominan, pink jadi penarik fokus. */
+:root { --pink-pop: #ff4f9a; --pink-light: #ff83bc; }
+body {
+  background-image:
+    radial-gradient(ellipse 36% 24% at 4% 52%, rgba(255, 79, 154, .10), transparent 72%),
+    radial-gradient(ellipse 48% 30% at 94% 72%, rgba(72, 190, 255, .12), transparent 72%),
+    radial-gradient(ellipse 70% 40% at 10% 5%, rgba(52, 152, 219, .32), transparent 72%),
+    radial-gradient(ellipse 44% 42% at 92% 25%, rgba(143, 117, 255, .22), transparent 72%),
+    radial-gradient(ellipse 55% 38% at 50% 105%, rgba(46, 124, 161, .18), transparent 75%),
+    linear-gradient(145deg, #0c1933 0%, #12294a 45%, #171d3e 100%);
+  background-attachment: fixed;
+}
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: rgba(12, 24, 48, .78);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+nav a { position: relative; padding: 10px 2px; transition: color .2s ease; }
+nav a::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 3px;
+  left: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--pink-pop);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform .22s ease;
+}
+nav a:hover { color: #fff; }
+nav a:hover::after, nav a:focus-visible::after { transform: scaleX(1); }
+.button-primary {
+  color: #fff;
+  background: linear-gradient(120deg, #f43f8e, #ff5aa5 52%, #ff8bbd);
+  background-size: 180% 180%;
+  box-shadow: 0 10px 28px rgba(255, 63, 143, .28), inset 0 1px 0 rgba(255,255,255,.32);
+  animation: button-glow 5s ease-in-out infinite;
+}
+.button-primary:hover {
+  filter: brightness(1.08);
+  box-shadow: 0 14px 34px rgba(255, 63, 143, .38), inset 0 1px 0 rgba(255,255,255,.36);
+}
+.hero-art {
+  border-color: rgba(156, 204, 255, .34);
+  box-shadow: 0 24px 60px rgba(2, 8, 24, .24), 0 0 48px rgba(68, 170, 255, .09);
+}
+.hero-art::before {
+  content: "";
+  position: absolute;
+  width: 130px;
+  aspect-ratio: 1;
+  right: 8%;
+  top: 10%;
+  border-radius: 50%;
+  background: rgba(255, 79, 154, .2);
+  filter: blur(36px);
+  animation: glow-drift 8s ease-in-out infinite alternate;
+}
+.about-panel {
+  border-color: rgba(151, 191, 255, .27);
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(255, 79, 154, .12), transparent 42%),
+    linear-gradient(120deg, rgba(36, 67, 111, .95), rgba(25, 39, 73, .98) 62%, rgba(55, 48, 101, .88));
+  transition: border-color .25s ease, box-shadow .25s ease, transform .25s ease;
+}
+.about-panel:hover { border-color: rgba(255, 131, 188, .5); box-shadow: 0 24px 56px rgba(3, 10, 28, .25), 0 0 28px rgba(255, 79, 154, .08); }
+.game-card { border-color: rgba(155, 192, 255, .28); }
+.game-card:hover { border-color: rgba(255, 131, 188, .58); box-shadow: 0 28px 65px rgba(3, 10, 28, .28), 0 0 30px rgba(255, 79, 154, .08); }
+.game-preview { position: relative; }
+.game-preview::after {
+  content: "";
+  position: absolute;
+  inset: 12px;
+  border: 1px solid rgba(255,255,255,.24);
+  border-radius: 14px;
+  pointer-events: none;
+}
+.site-footer { border-color: rgba(171, 197, 255, .25); }
+.site-footer a { transition: color .2s ease; }
+.site-footer a:hover { color: var(--pink-light); }
+@keyframes button-glow {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+@keyframes glow-drift {
+  from { transform: translate3d(0, 0, 0) scale(.9); opacity: .65; }
+  to { transform: translate3d(-34px, 24px, 0) scale(1.2); opacity: 1; }
+}
+@media (max-width: 680px) {
+  .site-header { background: rgba(12, 24, 48, .88); }
+  .hero-art::before { width: 100px; filter: blur(28px); }
+  .game-preview::after { inset: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .button-primary, .hero-art::before { animation: none; }
+  nav a::after { transition: none; }
+}
+
