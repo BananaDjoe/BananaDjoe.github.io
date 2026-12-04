@@ -683,7 +683,6 @@
           : 1.8 + Math.random() * 0.9 + speedBonus,
       type: isBomb ? "bomb" : isBlindBox ? "blindbox" : "star",
       fruit: type === "star" ? nextFood() : -1,
-      giftIndex: isBlindBox ? Math.floor(Math.random() * 2) : -1,
       angle: 0,
     });
   }
@@ -744,9 +743,14 @@
       state = "gacha";
     } else if (gacha.type === "heart") {
       suaraHadiahGacha(gacha.type);
-      gainedLifeIndex = lives;
-      lives = Math.min(5, lives + 1);
-      lifeGainFrames = 34;
+      if (lives >= 5) {
+        gacha.bonus = 10;
+        addScore(gacha.bonus);
+      } else {
+        gainedLifeIndex = lives;
+        lives = Math.min(5, lives + 1);
+        lifeGainFrames = 34;
+      }
       rewardFireworkFrames = 105;
     } else {
       suaraHadiahGacha(gacha.type);

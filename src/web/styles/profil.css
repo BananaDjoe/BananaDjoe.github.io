@@ -199,12 +199,11 @@ body {
   background-attachment: fixed;
 }
 .site-header {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  background: rgba(12, 24, 48, .78);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
+  position: static;
+  z-index: auto;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 nav a { position: relative; padding: 10px 2px; transition: color .2s ease; }
 nav a::after {
@@ -280,7 +279,6 @@ nav a:hover::after, nav a:focus-visible::after { transform: scaleX(1); }
   to { transform: translate3d(-34px, 24px, 0) scale(1.2); opacity: 1; }
 }
 @media (max-width: 680px) {
-  .site-header { background: rgba(12, 24, 48, .88); }
   .hero-art::before { width: 100px; filter: blur(28px); }
   .game-preview::after { inset: 8px; }
 }

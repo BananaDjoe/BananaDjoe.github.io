@@ -195,14 +195,11 @@ window.MeongGambar = function (S) {
   const imgBom = new Image();
   imgBom.src = "../../../public/game-assets/sprites/duarr/bom.png";
 
-  const imgHadiah = [1, 2].map((nomor) => {
-    const img = new Image();
-    img.src = "../../../public/game-assets/sprites/hadiah/hadiah-" + nomor + ".png";
-    return img;
-  });
+  const imgHadiah = new Image();
+  imgHadiah.src = "../../../public/game-assets/sprites/hadiah/hadiah-1.png";
 
-  function drawHadiah(x, y, r, index) {
-    const img = imgHadiah[index] || imgHadiah[0];
+  function drawHadiah(x, y, r) {
+    const img = imgHadiah;
     if (!img.complete || img.naturalWidth === 0) {
       drawBlindBox(x, y, r);
       return;
@@ -243,12 +240,12 @@ window.MeongGambar = function (S) {
     ctx.fillRect(0, 0, W, H);
 
     // Satu gulungan vertikal berisi ikon hati, bom, dan makanan.
-    const kartu = { x: cx - 78, y: cy - 65, w: 156, h: 130 };
+    const kartu = { x: cx - 92, y: cy - 77, w: 184, h: 154 };
     ctx.fillStyle = "#4a315a";
     ctx.beginPath(); ctx.roundRect(kartu.x, kartu.y, kartu.w, kartu.h, 14); ctx.fill();
     ctx.strokeStyle = "#ffd66b"; ctx.lineWidth = 4; ctx.stroke();
 
-    const jendela = { x: cx - 52, y: cy - 45, w: 104, h: 90 };
+    const jendela = { x: cx - 64, y: cy - 52, w: 128, h: 104 };
     ctx.save();
     ctx.beginPath(); ctx.roundRect(jendela.x, jendela.y, jendela.w, jendela.h, 8); ctx.clip();
     ctx.fillStyle = "#201b35"; ctx.fillRect(jendela.x, jendela.y, jendela.w, jendela.h);
@@ -257,14 +254,15 @@ window.MeongGambar = function (S) {
       const tengah = Math.floor(position);
       for (let i = tengah - 1; i <= tengah + 2; i++) {
         const type = symbols[i] || "food";
-        const y = cy + (i - position) * 54;
-        drawGachaSymbol(type, cx, y, S.gachaFruit);
+        const y = cy + (i - position) * 60;
+        ctx.save(); ctx.translate(cx, y); ctx.scale(1.12, 1.12);
+        drawGachaSymbol(type, 0, 0, S.gachaFruit); ctx.restore();
       }
       ctx.fillStyle = "rgba(255, 214, 107, 0.28)";
-      ctx.fillRect(jendela.x, cy - 26, jendela.w, 52);
+      ctx.fillRect(jendela.x, cy - 29, jendela.w, 58);
       ctx.strokeStyle = "#ffe18b"; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(jendela.x, cy - 26); ctx.lineTo(jendela.x + jendela.w, cy - 26); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(jendela.x, cy + 26); ctx.lineTo(jendela.x + jendela.w, cy + 26); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(jendela.x, cy - 29); ctx.lineTo(jendela.x + jendela.w, cy - 29); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(jendela.x, cy + 29); ctx.lineTo(jendela.x + jendela.w, cy + 29); ctx.stroke();
     } else if (S.gachaType === "heart") {
       drawHeart(cx - 32.5, cy - 27.5, 5);
     } else if (S.gachaType === "bomb") {
@@ -274,8 +272,13 @@ window.MeongGambar = function (S) {
     }
     ctx.restore();
 
-    if (S.gachaRevealed && S.gachaType === "food") {
-      drawText("Skor +" + S.gachaBonus, cx, cy + 91, 24, C.teks, "center", C.garisTeks, { bayangan: "#000a" });
+    const gachaMemberiSkor = S.gachaType === "food" || (S.gachaType === "heart" && S.gachaBonus > 0);
+    if (S.gachaRevealed && gachaMemberiSkor) {
+      const label = { x: cx - 76, y: cy + 89, w: 152, h: 38 };
+      ctx.fillStyle = "rgba(32, 27, 53, 0.94)";
+      ctx.beginPath(); ctx.roundRect(label.x, label.y, label.w, label.h, 10); ctx.fill();
+      ctx.strokeStyle = "#ffd66b"; ctx.lineWidth = 2; ctx.stroke();
+      drawText("Skor +" + S.gachaBonus, cx, cy + 114, 20, C.teks, "center", C.garisTeks, { bayangan: "#000a" });
     }
   }
 
@@ -299,7 +302,7 @@ window.MeongGambar = function (S) {
     for (const p of partikelHadiah) {
       ctx.globalAlpha = Math.max(0, 1 - p.umur / p.hidup);
       ctx.fillStyle = p.warna;
-      ctx.fillRect(Math.round(p.x / 3) * 3, Math.round(p.y / 3) * 3, 3, 3);
+      ctx.fillRect(Math.round(p.x / 4) * 4, Math.round(p.y / 4) * 4, 4, 4);
     }
     ctx.globalAlpha = 1;
   }
@@ -689,8 +692,8 @@ window.MeongGambar = function (S) {
   let hadiahKembangApiAktif = false, hadiahKembangApiTerakhir = performance.now();
   function buatLedakanHadiah(x, y) {
     const warna = ["#ffd66b", "#ff8bbd", "#91e8ff", "#d7a5ff", "#fff4c7"];
-    for (let i = 0; i < 20; i++) {
-      const a = i * Math.PI * 2 / 20, laju = 55 + Math.random() * 65;
+    for (let i = 0; i < 28; i++) {
+      const a = i * Math.PI * 2 / 28, laju = 68 + Math.random() * 82;
       partikelHadiah.push({ x, y, vx: Math.cos(a) * laju, vy: Math.sin(a) * laju,
         umur: 0, hidup: 0.75 + Math.random() * 0.45, warna: warna[Math.floor(Math.random() * warna.length)] });
     }
@@ -1274,7 +1277,7 @@ window.MeongGambar = function (S) {
 
     items.forEach((it) => {
       if (it.type === "star") drawFood(it.x, it.y, it.fruit);
-      else if (it.type === "blindbox") drawHadiah(it.x, it.y, it.r, it.giftIndex);
+      else if (it.type === "blindbox") drawHadiah(it.x, it.y, it.r);
       else drawBomb(it.x, it.y, it.r);
     });
     if (state === "exploding") drawExplosion();
