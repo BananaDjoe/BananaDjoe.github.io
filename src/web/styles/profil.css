@@ -176,7 +176,7 @@ h2::after { transform-origin: left center; animation: underline-in .75s ease-out
   .game-card.scroll-reveal .game-info { opacity: 1; transform: none; transition-duration: .01ms; }
 }
 /* Di layar sentuh, tiap bagian muncul berurutan; PC tetap menampilkan satu bagian sekaligus. */
-@media (hover: none) and (pointer: coarse) {
+@media (any-pointer: coarse), (hover: none) and (pointer: coarse) {
   .about .about-panel.scroll-reveal { transition-delay: .12s; }
   .games .game-card.scroll-reveal { transition-delay: .10s; }
   .games .game-info h3.scroll-reveal { transition-delay: .20s; }
@@ -185,8 +185,7 @@ h2::after { transform-origin: left center; animation: underline-in .75s ease-out
   .games .coming-soon.scroll-reveal { transition-delay: .48s; }
   .contact-section .contact-panel.scroll-reveal { transition-delay: .10s; }
   .contact-section .contact-copy > p.scroll-reveal { transition-delay: .20s; }
-  .contact-section .contact-links .button:first-child.scroll-reveal { transition-delay: .30s; }
-  .contact-section .contact-links .button:last-child.scroll-reveal { transition-delay: .40s; }
+  .contact-section .contact-links .button.scroll-reveal { transition-delay: .30s; }
 }
 @keyframes card-forward {
   from { opacity: 0; transform: perspective(900px) translateZ(-140px) scale(.8) rotateY(-7deg); }

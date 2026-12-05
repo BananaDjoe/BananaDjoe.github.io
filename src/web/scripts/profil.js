@@ -15,7 +15,7 @@
   }
   if (reducedMotion || !("IntersectionObserver" in window)) return;
 
-  const isTouchLayout = window.matchMedia("(hover: none) and (pointer: coarse)").matches;
+  const isTouchLayout = window.matchMedia("(any-pointer: coarse), (hover: none) and (pointer: coarse)").matches;
   const selector = isTouchLayout
     ? ".about .section-heading, .about-panel, .games .section-heading, .game-card, .game-info h3, .game-info > p, .game-info .button, .coming-soon, .contact-section .section-heading, .contact-panel, .contact-copy > p, .contact-links .button"
     : ".about, .games, .contact-section";
