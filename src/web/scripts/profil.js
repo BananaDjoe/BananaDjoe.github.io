@@ -1,5 +1,18 @@
 (() => {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const greeting = document.querySelector(".welcome-greeting");
+  const greetings = ["Welcome", "Selamat datang", "Sugeng rawuh", "Wilujeng sumping", "Bienvenue", "Bienvenidos", "Bem-vindos", "Benvenuti", "Willkommen", "Welkom", "Velkommen", "Välkommen", "Tervetuloa", "Tere tulemast", "Laipni lūdzam", "Sveiki atvykę", "Witamy", "Vítejte", "Üdvözlünk", "Bine ați venit", "Καλώς ήρθατε", "Hoş geldiniz", "أهلاً وسهلاً", "ברוכים הבאים", "Добро пожаловать", "Ласкаво просимо", "स्वागत है", "স্বাগতম", "خوش آمدید", "स्वागत छ", "ยินดีต้อนรับ", "Chào mừng", "Maligayang pagdating", "ようこそ", "欢迎", "환영합니다", "Karibu", "Siyakwamukela", "Ẹ káàbọ̀", "Barka da zuwa", "Nau mai", "Talofa", "Aloha"]
+  if (greeting && !reducedMotion) {
+    let index = 0;
+    window.setInterval(() => {
+      greeting.classList.add("is-changing");
+      window.setTimeout(() => {
+        index = (index + 1) % greetings.length;
+        greeting.textContent = greetings[index];
+        greeting.classList.remove("is-changing");
+      }, 240);
+    }, 2800);
+  }
   if (reducedMotion || !("IntersectionObserver" in window)) return;
 
   const isTouchLayout = window.matchMedia("(hover: none) and (pointer: coarse)").matches;

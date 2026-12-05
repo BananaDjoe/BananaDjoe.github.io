@@ -27,6 +27,9 @@ nav a:hover, .site-footer a:hover { color: #8be0ff; }
 
 .hero { min-height: 470px; display: grid; grid-template-columns: 1.2fr .8fr; align-items: center; gap: 36px; padding-block: 68px; }
 .eyebrow { margin: 0 0 16px; color: var(--mint); font-size: .78rem; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
+.welcome-greeting { display: inline-block; min-width: 14ch; transition: opacity .24s ease, transform .24s ease; }
+.welcome-greeting.is-changing { opacity: 0; transform: translateY(5px); }
+@media (prefers-reduced-motion: reduce) { .welcome-greeting { transition: none; } }
 .status-dot { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 14px #a9f0d188; }
 h1, h2, h3, p { margin-top: 0; }
 h1, h2, h3 { font-family: "Space Grotesk", "DM Sans", sans-serif; }
