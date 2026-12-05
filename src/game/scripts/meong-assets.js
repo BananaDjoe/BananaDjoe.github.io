@@ -198,6 +198,9 @@ window.MeongGambar = function (S) {
   const imgHadiah = new Image();
   imgHadiah.src = "../../../public/game-assets/sprites/hadiah/hadiah-1.png";
 
+  const imgPohonNatal = new Image();
+  imgPohonNatal.src = "../../../public/game-assets/sprites/background/pohon-natal.png";
+
   function drawHadiah(x, y, r) {
     const img = imgHadiah;
     if (!img.complete || img.naturalWidth === 0) {
@@ -729,10 +732,14 @@ window.MeongGambar = function (S) {
       ctx.globalAlpha = Math.max(0, 1 - p.umur / p.hidup); ctx.fillStyle = p.warna;
       ctx.fillRect(Math.round(p.x / 3) * 3, Math.round(p.y / 3) * 3, 3, 3);
     }
-    ctx.restore(); ctx.globalAlpha = 0.82; ctx.fillStyle = "#f5fbff";
+    ctx.restore();
+  }
+
+  function drawSaljuJatuh() {
+    if (!musimDingin) return;
+    ctx.globalAlpha = 0.82; ctx.fillStyle = "#f5fbff";
     for (const f of salju) ctx.fillRect(Math.round(f.x), Math.round(f.y), f.ukuran, f.ukuran);
     ctx.globalAlpha = 1;
-    drawSaljuRumput();
   }
 
   function drawBintangJatuh() {
@@ -957,6 +964,112 @@ window.MeongGambar = function (S) {
         k(o.x + 2 * P, o.y + 2 * P, 1, 1, "#ff5d6c"); k(o.x - 3 * P, o.y + 3 * P, 1, 1, "#ff5d6c");   // buah merah
       }
     }
+  }
+
+
+  // ---------- Pohon natal + hadiah (pojok kiri atas rumput, siang dan malam) ----------
+  // Semua ukuran dalam satuan kanvas (lebar 480). Gambar dipotong otomatis ke bagian yang terisi, jadi tepi
+  // transparan di file PNG tidak memengaruhi posisi. Kalau pohon sampai terpotong di pinggir kiri, seluruhnya
+  // digeser ke kanan sampai terlihat penuh.
+  const POHON = {
+    tinggi: 350,        // tinggi pohon (lebarnya mengikuti gambar)
+    kiri: -15,          // jarak pohon dari pinggir kiri kanvas
+    dasar: 484,         // garis tanah pangkal pohon (angka lebih besar = pohon lebih turun)
+    margin: -15,        // jarak aman dari pinggir kiri; kalau ada yang kurang dari ini, digeser ke kanan
+  };
+  const HADIAH_POHON = [];  // kosong = tanpa hadiah. Mau menambah lagi: { dx: geser dari batang, w: lebar, turun: alas di bawah pangkal pohon }
+  const WARNA_BAYANGAN_POHON = "rgba(18,46,22,0.36)";       // bayangan di rumput (siang)
+  const WARNA_MALAM_POHON = "rgba(10,18,60,0.50)";          // lapisan biru malam, rata di seluruh pohon
+
+  // kotak bagian gambar yang tidak transparan (dihitung sekali per gambar)
+  const kotakCache = new Map();
+  function kotakIsi(img) {
+    if (kotakCache.has(img)) return kotakCache.get(img);
+    let k = { sx: 0, sy: 0, sw: img.naturalWidth, sh: img.naturalHeight };
+    try {
+      const c = document.createElement("canvas");
+      c.width = img.naturalWidth; c.height = img.naturalHeight;
+      const g = c.getContext("2d");
+      g.drawImage(img, 0, 0);
+      const d = g.getImageData(0, 0, c.width, c.height).data;
+      let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+      for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+        if (d[(y * c.width + x) * 4 + 3] > 12) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      }
+      if (x1 >= x0 && y1 >= y0) k = { sx: x0, sy: y0, sw: x1 - x0 + 1, sh: y1 - y0 + 1 };
+    } catch (e) { /* gambar tidak boleh dibaca (mis. dibuka lewat file://): pakai gambar utuh */ }
+    kotakCache.set(img, k);
+    return k;
+  }
+
+  // bayangan bulat pipih berundak (gaya piksel), pusat (cx, y) dan setengah lebar hw
+  function bayanganPiksel(g, cx, y, hw, baris) {
+    const P = 3;
+    for (let r = 0; r < baris; r++) {
+      const k = (r - (baris - 1) / 2) / (baris / 2);
+      const lebar = Math.max(P, Math.round(2 * hw * Math.sqrt(1 - k * k * 1.05) / P) * P);
+      g.fillRect(Math.round((cx - lebar / 2) / P) * P, Math.round(y / P) * P + r * P, lebar, P);
+    }
+  }
+
+  // pohon + hadiah + bayangan digambar sekali ke kanvas kecil (resolusi layar), lalu ditempel tiap frame
+  let lapisPohon = null;
+  function bangunPohon() {
+    const sc = canvas.width / W;
+    if (!imgPohonNatal.complete || imgPohonNatal.naturalWidth === 0) return null;
+    const adaHadiah = imgHadiah.complete && imgHadiah.naturalWidth > 0;
+    if (lapisPohon && lapisPohon.sc === sc && lapisPohon.gelap === gelap && lapisPohon.adaHadiah === adaHadiah) return lapisPohon;
+
+    const kp = kotakIsi(imgPohonNatal);
+    const lebar = POHON.tinggi * kp.sw / kp.sh;
+    const hadiah = adaHadiah ? HADIAH_POHON.map((h) => {
+      const kh = kotakIsi(imgHadiah);
+      return { ...h, tinggi: h.w * kh.sh / kh.sw, kh };
+    }) : [];
+
+    // posisi horizontal: batang ada di tengah pohon; geser kanan kalau ada bagian yang keluar dari kiri
+    let cx = POHON.kiri + lebar / 2;
+    let kiriMin = cx - lebar / 2;
+    for (const h of hadiah) kiriMin = Math.min(kiriMin, cx + h.dx - h.w / 2);
+    if (kiriMin < POHON.margin) cx += POHON.margin - kiriMin;
+    const atas = POHON.dasar - POHON.tinggi;
+
+    // kotak area gambar
+    let x0 = cx - lebar / 2, x1 = cx + lebar / 2, y1 = POHON.dasar + 10;
+    for (const h of hadiah) { x0 = Math.min(x0, cx + h.dx - h.w / 2); x1 = Math.max(x1, cx + h.dx + h.w / 2); y1 = Math.max(y1, POHON.dasar + h.turun + 6); }
+    x0 = Math.floor(x0) - 4; x1 = Math.ceil(x1) + 4; const y0 = Math.floor(atas) - 2; y1 = Math.ceil(y1);
+
+    const kanvas = document.createElement("canvas");
+    kanvas.width = Math.ceil((x1 - x0) * sc); kanvas.height = Math.ceil((y1 - y0) * sc);
+    const g = kanvas.getContext("2d");
+    g.setTransform(sc, 0, 0, sc, -x0 * sc, -y0 * sc);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+
+    // bayangan: di bawah pohon, dan kecil di bawah tiap hadiah (digambar paling belakang)
+    g.fillStyle = WARNA_BAYANGAN_POHON;
+    bayanganPiksel(g, cx, POHON.dasar - 4, lebar * 0.32, 3);
+    for (const h of hadiah) bayanganPiksel(g, cx + h.dx + 2, POHON.dasar + h.turun - 5, h.w * 0.62, 3);
+
+    g.drawImage(imgPohonNatal, kp.sx, kp.sy, kp.sw, kp.sh, cx - lebar / 2, atas, lebar, POHON.tinggi);
+    for (const h of hadiah.slice().sort((a, b) => a.turun - b.turun)) {   // yang paling depan (paling bawah) digambar terakhir
+      g.drawImage(imgHadiah, h.kh.sx, h.kh.sy, h.kh.sw, h.kh.sh, cx + h.dx - h.w / 2, POHON.dasar + h.turun - h.tinggi, h.w, h.tinggi);
+    }
+    if (gelap) {                                              // malam: seluruh pohon diberi warna biru yang sama rata
+      g.globalCompositeOperation = "source-atop";
+      g.fillStyle = WARNA_MALAM_POHON;
+      g.fillRect(x0, y0, x1 - x0, y1 - y0);
+    }
+    lapisPohon = { sc, gelap, adaHadiah, kanvas, x: x0, y: y0, w: kanvas.width / sc, h: kanvas.height / sc };
+    return lapisPohon;
+  }
+
+  function drawPohonNatal() {
+    const p = bangunPohon();
+    if (!p) return;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;                        // sudah pas dengan piksel layar, tidak perlu dihaluskan lagi
+    ctx.drawImage(p.kanvas, p.x, p.y, p.w, p.h);
+    ctx.restore();
   }
 
   const saljuRumput = (function () {
@@ -1269,9 +1382,12 @@ window.MeongGambar = function (S) {
     drawLaut();                                             // gelombang laut bergerak
     drawRumput();                                           // pita rumput bergoyang
     drawTanaman();                                          // bunga, rumput, semak di daratan
-    if (gelap) drawGelapDarat();                            // malam: laut dan daratan digelapkan
+    if (gelap && musimDingin) drawSaljuRumput();             // salju di rumput digambar lebih dulu (paling bawah)
+    if (gelap) drawGelapDarat();                            // malam: laut dan daratan diberi lapisan biru gelap
+    drawPohonNatal();                                       // pohon + hadiah menimpa salju di rumput (siang & malam)
     drawBurung();                                           // burung melintas di langit
-    if (gelap) drawEfekMusimDingin();                       // salju dan kembang api hanya malam Desember/Januari
+    if (gelap) drawEfekMusimDingin();                       // kembang api musim dingin
+    if (gelap && musimDingin) drawSaljuJatuh();              // serpihan salju tetap melintas di depan
     if (score !== skorLama) { skorLama = score; pop = 1; }  // skor berubah -> membesar sebentar
     pop *= 0.88;
 
