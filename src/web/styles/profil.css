@@ -194,12 +194,14 @@ h2::after { transform-origin: left center; animation: underline-in .75s ease-out
 :root { --pink-pop: #ff4f9a; --pink-light: #ff83bc; }
 body {
   background-image:
-    radial-gradient(ellipse 36% 24% at 4% 52%, rgba(255, 79, 154, .10), transparent 72%),
-    radial-gradient(ellipse 48% 30% at 94% 72%, rgba(72, 190, 255, .12), transparent 72%),
-    radial-gradient(ellipse 70% 40% at 10% 5%, rgba(52, 152, 219, .32), transparent 72%),
-    radial-gradient(ellipse 44% 42% at 92% 25%, rgba(143, 117, 255, .22), transparent 72%),
-    radial-gradient(ellipse 55% 38% at 50% 105%, rgba(46, 124, 161, .18), transparent 75%),
-    linear-gradient(145deg, #0c1933 0%, #12294a 45%, #171d3e 100%);
+    radial-gradient(ellipse 54% 36% at 68% 4%, rgba(250, 251, 253, .34), transparent 70%),
+    radial-gradient(ellipse 42% 32% at 3% 87%, rgba(238, 235, 242, .25), transparent 70%),
+    radial-gradient(ellipse 40% 35% at 96% 43%, rgba(243, 240, 247, .24), transparent 72%),
+    radial-gradient(ellipse 50% 38% at 8% 24%, rgba(83, 148, 208, .22), transparent 73%),
+    radial-gradient(ellipse 46% 36% at 92% 92%, rgba(81, 139, 202, .17), transparent 74%),
+    radial-gradient(ellipse 36% 24% at 4% 52%, rgba(255, 79, 154, .08), transparent 72%),
+    radial-gradient(ellipse 44% 42% at 92% 25%, rgba(183, 167, 211, .12), transparent 72%),
+    linear-gradient(145deg, #1d2a40 0%, #292e40 48%, #2d283b 100%);
   background-attachment: fixed;
 }
 .site-header {
