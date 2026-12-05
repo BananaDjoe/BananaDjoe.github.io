@@ -180,6 +180,10 @@ h2::after { transform-origin: left center; animation: underline-in .75s ease-out
   .games .game-info > p.scroll-reveal { transition-delay: .30s; }
   .games .game-info .button.scroll-reveal { transition-delay: .40s; }
   .games .coming-soon.scroll-reveal { transition-delay: .48s; }
+  .contact-section .contact-panel.scroll-reveal { transition-delay: .10s; }
+  .contact-section .contact-copy > p.scroll-reveal { transition-delay: .20s; }
+  .contact-section .contact-links .button:first-child.scroll-reveal { transition-delay: .30s; }
+  .contact-section .contact-links .button:last-child.scroll-reveal { transition-delay: .40s; }
 }
 @keyframes card-forward {
   from { opacity: 0; transform: perspective(900px) translateZ(-140px) scale(.8) rotateY(-7deg); }
@@ -280,4 +284,44 @@ nav a:hover::after, nav a:focus-visible::after { transform: scaleX(1); }
   .button-primary, .hero-art::before { animation: none; }
   nav a::after { transition: none; }
 }
-.social-links { display: flex; flex-wrap: wrap; gap: 12px; }
+
+/* Kartu kontak di ujung halaman, memakai font situs dan aksen biru. */
+.contact-section { padding-block: 8px 64px; }
+.contact-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+  padding: 36px 40px;
+  overflow: hidden;
+  border: 1px solid rgba(151, 191, 255, .27);
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse at 100% 0%, rgba(255, 79, 154, .12), transparent 42%),
+    linear-gradient(120deg, rgba(36, 67, 111, .95), rgba(25, 39, 73, .98) 62%, rgba(55, 48, 101, .88));
+  box-shadow: 0 20px 50px rgba(3, 10, 28, .18);
+  transition: border-color .25s ease, box-shadow .25s ease, transform .25s ease;
+}
+.contact-copy { max-width: 540px; }
+.contact-copy p { margin: 0; color: var(--muted); font-size: 1.05rem; line-height: 1.7; }
+.contact-links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }
+.contact-link {
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 0 21px;
+  border-radius: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: transform .18s ease, filter .18s ease;
+}
+.contact-panel:hover { border-color: rgba(255, 131, 188, .5); box-shadow: 0 24px 56px rgba(3, 10, 28, .25), 0 0 28px rgba(255, 79, 154, .08); }
+.contact-link:hover { transform: translateY(-2px); filter: brightness(1.08); }
+@media (max-width: 680px) {
+  .contact-section { padding-block: 0 48px; }
+  .contact-panel { align-items: flex-start; flex-direction: column; gap: 20px; padding: 28px 22px; }
+  .contact-links { justify-content: flex-start; gap: 10px; }
+  .contact-link { min-height: 44px; padding-inline: 16px; }
+}
